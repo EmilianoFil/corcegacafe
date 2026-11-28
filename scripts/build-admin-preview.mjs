@@ -26,7 +26,8 @@ const EXCLUIR_HTML = [/^_OLD/, /^emilianofil_/, /^email-/, /^footer-copyright/];
 
 const VARIANTES = [
     { skin: 'v2', dir: '', admin: 'css/admin-v2.css', login: 'css/admin-v2-login.css' },
-    { skin: 'v3', dir: 'v3', admin: 'css/admin-v3.css', login: 'css/admin-v3-login.css' },
+    // v3 además reorganiza el menú y suma atajos (js/admin-v3.js)
+    { skin: 'v3', dir: 'v3', admin: 'css/admin-v3.css', login: 'css/admin-v3-login.css', js: 'js/admin-v3.js' },
 ];
 
 const version = Date.now().toString(36);
@@ -49,7 +50,9 @@ function inyectar(html, archivo, v) {
         html = html.replace('<html lang="es">', `<html lang="es" data-skin="${v.skin}">`);
         html = html.replace('</head>', css('css/admin-motion.css') + css(v.admin) + '</head>');
         html = html.replace('</body>',
-            `<script src="js/admin-motion.js?v=${version}" defer></script>${selector(v.skin, 'admin-new.html')}</body>`);
+            `<script src="js/admin-motion.js?v=${version}" defer></script>` +
+            (v.js ? `<script type="module" src="${v.js}?v=${version}"></script>` : '') +
+            `${selector(v.skin, 'admin-new.html')}</body>`);
     } else if (archivo === 'login.html') {
         html = html.replace('</head>', css('css/admin-motion.css') + css(v.login) + '</head>');
         html = html.replace('</body>', `${selector(v.skin, 'login.html')}</body>`);
