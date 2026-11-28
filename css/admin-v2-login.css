@@ -1,0 +1,100 @@
+/* ══════════════════════════════════════════════════════════════════════
+   ADMIN v2 — login (solo hosting de prueba; ver scripts/build-admin-preview.mjs)
+   ══════════════════════════════════════════════════════════════════════ */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap');
+
+body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background:
+        radial-gradient(1200px 600px at 85% -10%, rgba(196, 89, 42, 0.10), transparent 60%),
+        radial-gradient(900px 500px at -10% 110%, rgba(18, 49, 61, 0.10), transparent 60%),
+        #f5f2ec;
+    color: #1c2529;
+    -webkit-font-smoothing: antialiased;
+}
+body::before { display: none; }
+
+.menu-style {
+    width: calc(100% - 32px);
+    max-width: 400px;
+    margin: 32px auto;
+    padding: 36px 32px 28px;
+    background: #fff;
+    color: #1c2529;
+    border: 1px solid #e6e0d6;
+    border-radius: 18px;
+    box-shadow: 0 1px 2px rgba(18, 49, 61, 0.05), 0 18px 48px rgba(18, 49, 61, 0.10);
+}
+.menu-style::before {
+    content: "";
+    display: block;
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 14px;
+    background: url('img/Corcega_Logo_Original.png') center / contain no-repeat;
+}
+
+h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: #12313d;
+    margin: 0 0 4px;
+}
+h1::after {
+    content: "Panel de administración · vista previa v2";
+    display: block;
+    margin-top: 6px;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: #5f6b70;
+}
+
+#loginForm { margin-top: 22px; text-align: left; }
+
+input {
+    margin: 0;
+    padding: 12px 14px;
+    font: 500 0.95rem 'Inter', sans-serif;
+    text-align: left;
+    color: #1c2529;
+    background: #fff;
+    border: 1px solid #d9d2c6;
+    border-radius: 10px;
+    transition: border-color .15s, box-shadow .15s;
+}
+input::placeholder { color: #9a9f9f; font-weight: 400; }
+input:focus {
+    outline: none;
+    border-color: #c4592a;
+    box-shadow: 0 0 0 3px rgba(196, 89, 42, 0.25);
+}
+
+button, .btn-primary {
+    width: 100%;
+    margin: 6px 0 0;
+    padding: 12px 18px;
+    font: 600 0.95rem 'Inter', sans-serif;
+    text-transform: none;
+    letter-spacing: 0;
+    background: #c4592a;
+    border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(18, 49, 61, 0.15);
+    transition: background-color .15s, box-shadow .15s;
+}
+button:hover, .btn-primary:hover { background: #a64a22; }
+button:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(196, 89, 42, 0.3); }
+
+#btnGoogle { font-weight: 600; }
+#btnGoogle:hover { background: #faf8f4 !important; }
+
+.mensaje { font-weight: 600; font-size: 0.88rem; text-align: center; }
+.mensaje.error {
+    color: #7d1f19;
+    background: #fdf0ee;
+    border: 1px solid #f4cfca;
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+#loader img { width: 56px !important; }

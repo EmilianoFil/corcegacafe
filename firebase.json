@@ -9,21 +9,47 @@
   "storage": {
     "rules": "storage.rules"
   },
-  "hosting": {
-    "public": "hosting-share",
-    "ignore": [
-      "firebase.json",
-      "**/.*",
-      "**/node_modules/**"
-    ],
-    "rewrites": [
-      {
-        "source": "/p/**",
-        "function": {
-          "functionId": "sharePlato",
-          "region": "us-central1"
+  "hosting": [
+    {
+      "site": "corcega-loyalty-club",
+      "public": "hosting-share",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "rewrites": [
+        {
+          "source": "/p/**",
+          "function": {
+            "functionId": "sharePlato",
+            "region": "us-central1"
+          }
         }
-      }
-    ]
-  }
+      ]
+    },
+    {
+      "site": "corcega-admin",
+      "public": "hosting-admin",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "redirects": [
+        { "source": "/", "destination": "/admin-new.html", "type": 302 },
+        { "source": "/admin.html", "destination": "/admin-new.html", "type": 302 }
+      ],
+      "headers": [
+        {
+          "source": "**/*.html",
+          "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+        },
+        {
+          "source": "**",
+          "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+        }
+      ]
+    }
+  ]
 }
