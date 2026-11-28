@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 /**
- * Arma la copia del panel admin con el restyling v2 para el hosting paralelo
- * de Firebase (sitio "corcega-admin"). NO toca ningún archivo de producción:
- * copia lo necesario a hosting-admin/ y le inyecta css/admin-v2.css.
+ * Arma las copias del panel admin rediseñado para el hosting paralelo de
+ * Firebase (sitio "corcega-admin"). NO toca ningún archivo de producción:
+ * copia lo necesario a hosting-admin/ y le inyecta el skin.
+ *
+ *   hosting-admin/        → v2 "Córcega full"   (https://corcega-admin.web.app)
+ *   hosting-admin/v3/     → v3 "SaaS"           (https://corcega-admin.web.app/v3/)
  *
  * Uso (desde la raíz del repo):
  *   node scripts/build-admin-preview.mjs
@@ -21,38 +24,60 @@ const ARCHIVOS = ['favicon.ico', 'manifest.json'];
 // Páginas viejas o de uso personal que no hace falta publicar
 const EXCLUIR_HTML = [/^_OLD/, /^emilianofil_/, /^email-/, /^footer-copyright/];
 
-// Páginas que reciben el restyling y la hoja que se les inyecta
-const RESTYLE = {
-    'admin-new.html': 'css/admin-v2.css',
-    'login.html': 'css/admin-v2-login.css',
-};
+const VARIANTES = [
+    { skin: 'v2', dir: '', admin: 'css/admin-v2.css', login: 'css/admin-v2-login.css' },
+    { skin: 'v3', dir: 'v3', admin: 'css/admin-v3.css', login: 'css/admin-v3-login.css' },
+];
+
+const version = Date.now().toString(36);
+
+function selector(actual, pagina) {
+    const link = (href, txt, activo) =>
+        `<a href="${href}"${activo ? ' aria-current="page"' : ''}>${txt}</a>`;
+    return `\n<nav class="mx-version" aria-label="Cambiar versión del admin">` +
+        link(`/${pagina}`, 'v2 Córcega', actual === 'v2') +
+        link(`/v3/${pagina}`, 'v3 SaaS', actual === 'v3') +
+        link(`https://corcegacafe.com.ar/${pagina}`, 'Actual ↗', false) +
+        `</nav>\n`;
+}
+
+function inyectar(html, archivo, v) {
+    const css = (href) => `    <link rel="stylesheet" href="${href}?v=${version}">\n`;
+    if (!html.includes('</head>') || !html.includes('</body>')) throw new Error(`${archivo} no tiene </head> o </body>`);
+
+    if (archivo === 'admin-new.html') {
+        html = html.replace('<html lang="es">', `<html lang="es" data-skin="${v.skin}">`);
+        html = html.replace('</head>', css('css/admin-motion.css') + css(v.admin) + '</head>');
+        html = html.replace('</body>',
+            `<script src="js/admin-motion.js?v=${version}" defer></script>${selector(v.skin, 'admin-new.html')}</body>`);
+    } else if (archivo === 'login.html') {
+        html = html.replace('</head>', css('css/admin-motion.css') + css(v.login) + '</head>');
+        html = html.replace('</body>', `${selector(v.skin, 'login.html')}</body>`);
+    }
+    return html;
+}
 
 rmSync(OUT, { recursive: true, force: true });
-mkdirSync(OUT, { recursive: true });
-
-for (const c of CARPETAS) {
-    cpSync(join(ROOT, c), join(OUT, c), {
-        recursive: true,
-        filter: (src) => !/\.DS_Store$|\.xlsx$/.test(src),
-    });
-}
-for (const a of ARCHIVOS) cpSync(join(ROOT, a), join(OUT, a));
 
 const htmls = readdirSync(ROOT).filter(f =>
     f.endsWith('.html') && statSync(join(ROOT, f)).isFile() && !EXCLUIR_HTML.some(rx => rx.test(f)));
 
-const version = Date.now().toString(36);
-for (const f of htmls) {
-    let html = readFileSync(join(ROOT, f), 'utf8');
-    const hoja = RESTYLE[f];
-    if (hoja) {
-        if (!html.includes('</head>')) throw new Error(`${f} no tiene </head>`);
-        html = html.replace('</head>', `    <link rel="stylesheet" href="${hoja}?v=${version}">\n</head>`);
+for (const v of VARIANTES) {
+    const dest = join(OUT, v.dir);
+    mkdirSync(dest, { recursive: true });
+    for (const c of CARPETAS) {
+        cpSync(join(ROOT, c), join(dest, c), {
+            recursive: true,
+            filter: (src) => !/\.DS_Store$|\.xlsx$/.test(src),
+        });
     }
-    writeFileSync(join(OUT, f), html);
+    for (const a of ARCHIVOS) cpSync(join(ROOT, a), join(dest, a));
+    for (const f of htmls) {
+        writeFileSync(join(dest, f), inyectar(readFileSync(join(ROOT, f), 'utf8'), f, v));
+    }
 }
 
 // Sitio de prueba: que ningún buscador lo indexe
 writeFileSync(join(OUT, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
 
-console.log(`✔ hosting-admin/ listo: ${htmls.length} páginas, restyling en ${Object.keys(RESTYLE).join(', ')}`);
+console.log(`✔ hosting-admin/ listo: ${htmls.length} páginas × ${VARIANTES.map(v => v.skin).join(' + ')}`);
