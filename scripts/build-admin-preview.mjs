@@ -5,7 +5,7 @@
  * copia lo necesario a hosting-admin/ y le inyecta el skin.
  *
  *   hosting-admin/        → v2 "Córcega full"   (https://corcega-admin.web.app)
- *   hosting-admin/v3/     → v3 "SaaS"           (https://corcega-admin.web.app/v3/)
+ *   hosting-admin/v3/     → v3 "Clarus"         (https://corcega-admin.web.app/v3/) — estilo ClarusHub Business / StockOS
  *
  * Uso (desde la raíz del repo):
  *   node scripts/build-admin-preview.mjs
@@ -36,7 +36,7 @@ function selector(actual, pagina) {
         `<a href="${href}"${activo ? ' aria-current="page"' : ''}>${txt}</a>`;
     return `\n<nav class="mx-version" aria-label="Cambiar versión del admin">` +
         link(`/${pagina}`, 'v2 Córcega', actual === 'v2') +
-        link(`/v3/${pagina}`, 'v3 SaaS', actual === 'v3') +
+        link(`/v3/${pagina}`, 'v3 Clarus', actual === 'v3') +
         link(`https://corcegacafe.com.ar/${pagina}`, 'Actual ↗', false) +
         `</nav>\n`;
 }

@@ -26,13 +26,14 @@
         try { coloresGraficos(); } catch (e) { console.warn('[motion] graficos', e); }
     });
 
-    /* ── 10. v3: pasar los gráficos (Chart.js) de terracota a índigo ──── */
+    /* ── 10. v3: pasar los gráficos (Chart.js) a grafito + lima ──────── */
     function coloresGraficos() {
         if (skin !== 'v3' || !window.Chart) return;
         const MAPA = [
-            [/#d86634/gi, '#4f46e5'], [/#b8542a/gi, '#4338ca'], [/#0d2b37/gi, '#111827'],
-            [/rgba\(\s*216\s*,\s*102\s*,\s*52\s*,/gi, 'rgba(79, 70, 229,'],
-            [/rgba\(\s*13\s*,\s*43\s*,\s*55\s*,/gi, 'rgba(17, 24, 39,'],
+            [/#d86634/gi, '#84CC16'], [/#b8542a/gi, '#65A30D'], [/#0d2b37/gi, '#1F2937'],
+            [/rgba\(\s*216\s*,\s*102\s*,\s*52\s*,/gi, 'rgba(132, 204, 22,'],
+            [/rgba\(\s*13\s*,\s*43\s*,\s*55\s*,/gi, 'rgba(31, 41, 55,'],
+            [/#e8e4db/gi, '#E2E8F0'],
         ];
         const cambiar = (v) => {
             if (typeof v === 'string') return MAPA.reduce((s, [rx, r]) => s.replace(rx, r), v);
@@ -48,12 +49,18 @@
                     if (ds.$mxColor) return; // cada dataset se recolorea una sola vez
                     ds.$mxColor = true;
                     CLAVES.forEach(k => {
-                        if (ds[k] == null || typeof ds[k] === 'function') return;
+                        if (ds[k] == null) return;
+                        if (typeof ds[k] === 'function') { // colores calculados (ej. mapa de calor)
+                            const original = ds[k];
+                            ds[k] = (...args) => cambiar(original(...args));
+                            cambio = true;
+                            return;
+                        }
                         const n = cambiar(ds[k]);
                         if (JSON.stringify(n) !== JSON.stringify(ds[k])) { ds[k] = n; cambio = true; }
                     });
                 });
-                if (cambio) ch.update('none');
+                if (cambio) { ch.reset(); ch.update(); }
             });
         };
         setInterval(revisar, 1200);
@@ -222,7 +229,7 @@
             p.style.setProperty('--dy', `${Math.sin(ang) * dist}px`);
             p.style.setProperty('--rot', `${(Math.random() - 0.5) * 540}deg`);
             p.style.animationDelay = `${Math.random() * 120}ms`;
-            if (skin === 'v3') p.style.color = ['#6366f1', '#22c55e', '#f59e0b', '#ec4899'][i % 4];
+            if (skin === 'v3') p.style.color = ['#84CC16', '#1F2937', '#BEF264', '#10B981'][i % 4];
             capa.appendChild(p);
         }
         document.body.appendChild(capa);
