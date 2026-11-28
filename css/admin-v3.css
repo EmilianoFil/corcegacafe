@@ -31,7 +31,7 @@
     --v3-line-2: #CBD5E1;
     --v3-focus: 0 0 0 3px #ECFCCB, 0 0 0 4px rgba(132, 204, 22, .45);
     --v3-ease: cubic-bezier(.2, 0, 0, 1);
-    --v3-logo: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%231F2937'/><path d='M64 36A22 22 0 1 0 64 64' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round'/><path d='M47 58L57 48L65 54L78 38' fill='none' stroke='%23BEF264' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    --v3-logo: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%231F2937'/><g fill='%23fff'><circle cx='64.1' cy='33.1' r='5'/><circle cx='51.1' cy='28' r='5'/><circle cx='37.6' cy='31.8' r='5'/><circle cx='29.1' cy='43' r='5'/><circle cx='29.1' cy='57' r='5'/><circle cx='37.6' cy='68.2' r='5'/><circle cx='51.1' cy='72' r='5'/></g><circle cx='64.1' cy='66.9' r='7' fill='%23BEF264'/></svg>");
 
     --mx-accent: var(--lime-strong);
     --mx-accent-2: var(--lime);
@@ -78,10 +78,10 @@ h1, h2, h3, h4, h5, [style*="Playfair"] { font-family: Inter, system-ui, sans-se
 #loader-global::before {
     content: "";
     width: 72px; height: 72px;
-    background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><style>path{stroke-dasharray:100;stroke-dashoffset:100}.c{animation:c 2.4s ease-in-out infinite}.t{animation:t 2.4s ease-in-out infinite}@keyframes c{0%{stroke-dashoffset:100;opacity:1}45%{stroke-dashoffset:0}88%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}@keyframes t{0%,30%{stroke-dashoffset:100;opacity:1}60%{stroke-dashoffset:0}88%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}</style><rect width='100' height='100' rx='24' fill='%231F2937'/><path class='c' pathLength='100' d='M64 36A22 22 0 1 0 64 64' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round'/><path class='t' pathLength='100' d='M47 58L57 48L65 54L78 38' fill='none' stroke='%23BEF264' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg>") center / contain no-repeat;
+    background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><style>.s,.p{opacity:0;transform-box:fill-box;transform-origin:center;animation:s 2.4s cubic-bezier(.34,1.56,.64,1) infinite both}.p{animation-name:p;animation-delay:1s}@keyframes s{0%{opacity:0;transform:scale(.2)}8%{opacity:1;transform:scale(1)}80%{opacity:1;transform:scale(1)}92%,100%{opacity:0;transform:scale(1)}}@keyframes p{0%{opacity:0;transform:scale(.2)}10%{opacity:1;transform:scale(1.45)}18%{transform:scale(1)}74%{opacity:1;transform:scale(1)}86%,100%{opacity:0;transform:scale(1)}}</style><rect width='100' height='100' rx='24' fill='%231F2937'/><g fill='%23fff'><circle class='s' style='animation-delay:0.00s' cx='64.1' cy='33.1' r='5'/><circle class='s' style='animation-delay:0.14s' cx='51.1' cy='28' r='5'/><circle class='s' style='animation-delay:0.28s' cx='37.6' cy='31.8' r='5'/><circle class='s' style='animation-delay:0.42s' cx='29.1' cy='43' r='5'/><circle class='s' style='animation-delay:0.56s' cx='29.1' cy='57' r='5'/><circle class='s' style='animation-delay:0.70s' cx='37.6' cy='68.2' r='5'/><circle class='s' style='animation-delay:0.84s' cx='51.1' cy='72' r='5'/></g><circle class='p' cx='64.1' cy='66.9' r='7' fill='%23BEF264'/></svg>") center / contain no-repeat;
 }
 #loader-global::after {
-    content: "Cargando panel…";
+    content: "Sumando sellos…";
     margin-top: 18px;
     font: 600 13px Inter, sans-serif;
     color: var(--text-muted);
