@@ -522,6 +522,62 @@
             animation: slideIn 0.3s ease-out;
         }
 
+        /* Alta rápida de cliente */
+        #alta-inline {
+            margin-top: 16px;
+            padding: 20px;
+            border: 1.5px dashed var(--primary);
+            border-radius: 12px;
+            background: #fffaf6;
+            animation: slideIn 0.25s ease-out;
+        }
+        .alta-inline-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            color: var(--secondary);
+        }
+        .alta-cerrar {
+            background: none;
+            border: none;
+            font-size: 1rem;
+            cursor: pointer;
+            color: var(--text-muted);
+            padding: 4px 8px;
+        }
+        .alta-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0 12px;
+        }
+        .alta-grid .input-group { margin-bottom: 14px; }
+        .alta-full { grid-column: 1 / -1; }
+        .alta-error {
+            color: var(--error);
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+        .alta-error:empty { display: none; }
+        .ac-empty .ac-alta-link {
+            background: none;
+            border: none;
+            color: var(--primary);
+            font-weight: 700;
+            cursor: pointer;
+            padding: 0;
+            text-decoration: underline;
+            font: inherit;
+        }
+        .alta-botones { display: flex; gap: 10px; }
+        .alta-botones .btn-primary { flex: 1; min-width: 0; }
+        @media (max-width: 600px) {
+            /* DNI, nombre y email a lo ancho; día y mes siguen lado a lado */
+            .alta-grid .input-group:nth-child(-n+2) { grid-column: 1 / -1; }
+            .alta-botones { flex-direction: column; }
+        }
+
         #resultado-puntos.error {
             background: #fff5f5;
             color: #742a2a;
@@ -1211,6 +1267,42 @@
                     </div>
                 </form>
                 <div id="resultado-puntos"></div>
+
+                <!-- Alta rápida de cliente (cuando el DNI no existe) -->
+                <form id="alta-inline" style="display:none" novalidate>
+                    <div class="alta-inline-head">
+                        <strong>➕ Dar de alta al cliente</strong>
+                        <button type="button" id="alta-cancelar" class="alta-cerrar" aria-label="Cancelar alta">✕</button>
+                    </div>
+                    <div class="alta-grid">
+                        <div class="input-group">
+                            <label for="alta-dni">DNI *</label>
+                            <input type="tel" id="alta-dni" inputmode="numeric" maxlength="8" placeholder="7 u 8 números" required>
+                        </div>
+                        <div class="input-group">
+                            <label for="alta-nombre">Nombre y apellido *</label>
+                            <input type="text" id="alta-nombre" placeholder="Ej: Ana Pérez" required>
+                        </div>
+                        <div class="input-group alta-full">
+                            <label for="alta-email">Email</label>
+                            <input type="email" id="alta-email" placeholder="opcional, para mandarle la bienvenida">
+                        </div>
+                        <div class="input-group">
+                            <label for="alta-cumple-dia">Cumple (día)</label>
+                            <select id="alta-cumple-dia"><option value="">—</option></select>
+                        </div>
+                        <div class="input-group">
+                            <label for="alta-cumple-mes">Cumple (mes)</label>
+                            <select id="alta-cumple-mes"><option value="">—</option></select>
+                        </div>
+                    </div>
+                    <div id="alta-error" class="alta-error" role="alert"></div>
+                    <div class="alta-botones">
+                        <button type="submit" id="alta-sumar" class="btn-primary">Registrar + sumar sello ☕</button>
+                        <button type="button" id="alta-solo" class="btn-primary" style="background:var(--secondary)">Solo registrar</button>
+                    </div>
+                </form>
+
                 <div id="insta-box" style="margin-top:20px; display:none">
                     <button id="btn-insta-add" style="background:#833ab4;" class="btn-primary">➕ Sigue en
                         Instagram</button>
@@ -4994,7 +5086,7 @@
 
             function renderItems(matches) {
                 if (matches.length === 0) {
-                    dropEl.innerHTML = `<div class="ac-empty">Sin resultados. Si es nuevo, podés registrarlo.</div>`;
+                    dropEl.innerHTML = `<div class="ac-empty">Sin resultados. Si es nuevo, <button type="button" class="ac-alta-link">registralo acá</button>.</div>`;
                 } else {
                     dropEl.innerHTML = matches.map((c, i) => {
                         const sellos = c.cafes || 0;
@@ -5043,6 +5135,12 @@
 
             // Click en item del dropdown
             dropEl.addEventListener('mousedown', (e) => {
+                if (e.target.closest('.ac-alta-link')) {
+                    e.preventDefault();
+                    closeDropdown();
+                    abrirAltaCliente(searchEl.value.trim());
+                    return;
+                }
                 const item = e.target.closest('.ac-item');
                 if (!item) return;
                 e.preventDefault();
@@ -5127,10 +5225,11 @@
                 const snap = await getDoc(ref);
 
                 if (!snap.exists()) {
-                    resBox.className = "error";
-                    resBox.innerHTML = `❌ No registrado. <a href="registro-admin.html?dni=${dni}" style="color:inherit; font-weight:700">Registrar ahora</a>`;
+                    resBox.style.display = "none";
+                    abrirAltaCliente(dni);
                     return;
                 }
+                cerrarAltaCliente();
 
                 const data = snap.data();
                 const cafesActuales = data.cafes || 0;
@@ -5219,6 +5318,144 @@
                 btn.disabled = false;
             }
         };
+
+        // --- ALTA RÁPIDA DE CLIENTE (mismos campos y lógica que registro-admin.html) ---
+        const altaForm = document.getElementById("alta-inline");
+        const altaErr = document.getElementById("alta-error");
+        (function llenarSelectsCumple() {
+            const dSel = document.getElementById("alta-cumple-dia");
+            const mSel = document.getElementById("alta-cumple-mes");
+            for (let i = 1; i <= 31; i++) dSel.add(new Option(i, i));
+            ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"]
+                .forEach((m, i) => mSel.add(new Option(m, i + 1)));
+        })();
+
+        function abrirAltaCliente(valorBuscado = "") {
+            altaForm.reset();
+            altaErr.textContent = "";
+            const v = String(valorBuscado || "").trim();
+            const esDni = /^\d+$/.test(v);
+            document.getElementById("alta-dni").value = esDni ? v : "";
+            document.getElementById("alta-nombre").value = esDni ? "" : v;
+            resBox.className = "error";
+            resBox.textContent = esDni
+                ? `El DNI ${v} no está registrado. Podés darlo de alta acá abajo 👇`
+                : "No encontramos ese cliente. Podés darlo de alta acá abajo 👇";
+            resBox.style.display = "block";
+            document.getElementById("insta-box").style.display = "none";
+            document.getElementById("deshacer-box").style.display = "none";
+            altaForm.style.display = "block";
+            document.getElementById(esDni ? "alta-nombre" : "alta-dni").focus();
+        }
+
+        function cerrarAltaCliente() {
+            altaForm.style.display = "none";
+        }
+
+        document.getElementById("alta-cancelar").onclick = () => {
+            cerrarAltaCliente();
+            resBox.style.display = "none";
+            document.getElementById("cliente-search").focus();
+        };
+
+        async function registrarClienteInline(sumarSello) {
+            const dni = document.getElementById("alta-dni").value.trim();
+            const nombre = document.getElementById("alta-nombre").value.trim().replace(/\s+/g, " ");
+            const email = document.getElementById("alta-email").value.trim();
+            const cumple_dia = parseInt(document.getElementById("alta-cumple-dia").value) || null;
+            const cumple_mes = parseInt(document.getElementById("alta-cumple-mes").value) || null;
+            const usuario = auth.currentUser?.email || "admin";
+
+            altaErr.textContent = "";
+            if (!/^\d{7,8}$/.test(dni)) { altaErr.textContent = "El DNI debe tener 7 u 8 números."; document.getElementById("alta-dni").focus(); return; }
+            if (!/^[A-Za-zÁÉÍÓÚÜáéíóúüÑñ\s]+$/.test(nombre)) { altaErr.textContent = "Ingresá nombre y apellido (sólo letras)."; document.getElementById("alta-nombre").focus(); return; }
+            if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { altaErr.textContent = "El email no parece válido."; document.getElementById("alta-email").focus(); return; }
+
+            const botones = [document.getElementById("alta-sumar"), document.getElementById("alta-solo")];
+            botones.forEach(b => b.disabled = true);
+            const btnUsado = sumarSello ? botones[0] : botones[1];
+            const textoOriginal = btnUsado.textContent;
+            btnUsado.textContent = "Registrando...";
+
+            try {
+                const ref = doc(db, "clientes", dni);
+                const existe = await getDoc(ref);
+                if (existe.exists()) {
+                    altaErr.textContent = `El DNI ${dni} ya está registrado (${existe.data().nombre || "sin nombre"}).`;
+                    return;
+                }
+
+                const nuevo = {
+                    dni,
+                    nombre,
+                    email,
+                    cafes: sumarSello ? 1 : 0,
+                    cafes_acumulados_total: sumarSello ? 1 : 0,
+                    cafecitos_invitados: 0,
+                    ultimo_cafe: sumarSello ? serverTimestamp() : null,
+                    cafe_disponible: false,
+                    sigue_instagram: false,
+                    sello_instagram_usado: false,
+                    sello_pendiente: false,
+                    sello_cumpleanios_activo: false,
+                    sello_cumpleanios_ultimo: null,
+                    creado: serverTimestamp(),
+                    cumple_dia,
+                    cumple_mes
+                };
+                await setDoc(ref, nuevo);
+
+                if (typeof gtag === 'function') {
+                    gtag('event', 'registro_cliente', { origen: 'admin', modo: sumarSello ? 'registro_y_cafecito' : 'solo_registro', dni });
+                }
+
+                await addDoc(collection(db, "logs"), {
+                    usuario,
+                    accion: sumarSello ? "registro_manual + cargar_cafecito" : "registro_manual",
+                    detalles: `DNI: ${dni} - ${nombre}`,
+                    timestamp: new Date()
+                });
+
+                // Mail de bienvenida (la función filtra internamente si no hay mail)
+                fetch("https://us-central1-corcega-loyalty-club.cloudfunctions.net/enviarMailRegistro", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ dni, nombre, mail: email })
+                }).catch(err => console.error("Error enviando mail de registro:", err));
+
+                // Que el autocompletado lo encuentre sin recargar
+                if (clientesData.length > 0) {
+                    clientesData.push({ ...nuevo, creado: Timestamp.now(), ultimo_cafe: sumarSello ? Timestamp.now() : null });
+                }
+
+                // Dejar el cliente seleccionado en el buscador
+                document.getElementById("cliente-search").value = `${nombre}  ·  ${dni}`;
+                document.getElementById("dni-input").value = dni;
+
+                cerrarAltaCliente();
+                resBox.className = "success";
+                resBox.textContent = sumarSello
+                    ? `✅ ¡Listo! ${nombre} ya es parte del Club y tiene su primer sello (1 de 8).`
+                    : `✅ ¡Listo! ${nombre} ya es parte del Club. Todavía no tiene sellos.`;
+                resBox.style.display = "block";
+
+                // Ofrecer la promo de Instagram como en cualquier carga
+                lastOp.dni = dni;
+                lastOp.data = null; // no hay "deshacer" para un alta
+                document.getElementById("insta-box").style.display = sumarSello ? "block" : "none";
+
+                loadDashboardStats();
+            } catch (err) {
+                console.error("Error en alta rápida:", err);
+                altaErr.textContent = "Ocurrió un error al registrar. Probá de nuevo.";
+            } finally {
+                botones.forEach(b => b.disabled = false);
+                btnUsado.textContent = textoOriginal;
+            }
+        }
+
+        altaForm.onsubmit = (e) => { e.preventDefault(); registrarClienteInline(true); };
+        document.getElementById("alta-solo").onclick = () => registrarClienteInline(false);
 
         // Instagram Handler
         document.getElementById("btn-insta-add").onclick = async () => {
