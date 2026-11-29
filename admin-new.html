@@ -9,8 +9,13 @@
         // El admin se usa desde Firebase (corcega-admin.web.app). En corcegacafe.com.ar
         // redirige y conserva la sección (#...). Con ?original se queda acá, como respaldo.
         (function () {
-            var h = location.hostname;
-            if ((h === 'corcegacafe.com.ar' || h === 'www.corcegacafe.com.ar') && !/[?&]original\b/.test(location.search)) {
+            var h = location.hostname, original = false;
+            try {
+                // ?original se recuerda en esta pestaña, así sobrevive al paso por login.html
+                if (/[?&]original\b/.test(location.search)) sessionStorage.setItem('adminOriginal', '1');
+                original = sessionStorage.getItem('adminOriginal') === '1';
+            } catch (e) { original = /[?&]original\b/.test(location.search); }
+            if ((h === 'corcegacafe.com.ar' || h === 'www.corcegacafe.com.ar') && !original) {
                 location.replace('https://corcega-admin.web.app/admin.html' + (location.hash || '#puntos'));
             }
         })();
