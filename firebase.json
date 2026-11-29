@@ -39,27 +39,47 @@
       "redirects": [
         {
           "source": "/",
-          "destination": "/admin-new.html",
+          "destination": "/admin.html",
           "type": 302
         },
         {
-          "source": "/admin.html",
-          "destination": "/admin-new.html",
+          "source": "/admin-new.html",
+          "destination": "/admin.html",
           "type": 302
         },
         {
           "source": "/v3",
-          "destination": "/v3/admin-new.html",
+          "destination": "/admin.html",
           "type": 302
         },
         {
           "source": "/v3/",
-          "destination": "/v3/admin-new.html",
+          "destination": "/admin.html",
           "type": 302
         },
         {
-          "source": "/v3/admin.html",
-          "destination": "/v3/admin-new.html",
+          "source": "/v3/admin-new.html",
+          "destination": "/admin.html",
+          "type": 302
+        },
+        {
+          "source": "/v3/:rest*",
+          "destination": "/:rest",
+          "type": 302
+        },
+        {
+          "source": "/v2",
+          "destination": "/v2/admin.html",
+          "type": 302
+        },
+        {
+          "source": "/v2/",
+          "destination": "/v2/admin.html",
+          "type": 302
+        },
+        {
+          "source": "/v2/admin-new.html",
+          "destination": "/v2/admin.html",
           "type": 302
         }
       ],

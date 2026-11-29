@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * Arma las copias del panel admin rediseñado para el hosting paralelo de
- * Firebase (sitio "corcega-admin"). NO toca ningún archivo de producción:
- * copia lo necesario a hosting-admin/ y le inyecta el skin.
+ * Arma el panel admin rediseñado para el sitio "corcega-admin" de Firebase.
+ * NO toca ningún archivo del repo: copia lo necesario a hosting-admin/ y le
+ * inyecta el skin. El admin queda en admin.html (admin-new.html redirige ahí,
+ * ver firebase.json).
  *
- *   hosting-admin/        → v2 "Córcega full"   (https://corcega-admin.web.app)
- *   hosting-admin/v3/     → v3 "Clarus"         (https://corcega-admin.web.app/v3/) — estilo ClarusHub Business / StockOS
+ *   hosting-admin/        → v3 "Clarus", el admin en uso  (https://corcega-admin.web.app/admin.html)
+ *   hosting-admin/v2/     → v2 "Córcega full", de referencia (https://corcega-admin.web.app/v2/admin.html)
  *
  * Uso (desde la raíz del repo):
  *   node scripts/build-admin-preview.mjs
@@ -25,22 +26,12 @@ const ARCHIVOS = ['favicon.ico', 'manifest.json'];
 const EXCLUIR_HTML = [/^_OLD/, /^emilianofil_/, /^email-/, /^footer-copyright/];
 
 const VARIANTES = [
-    { skin: 'v2', dir: '', admin: 'css/admin-v2.css', login: 'css/admin-v2-login.css' },
     // v3 además reorganiza el menú y suma atajos (js/admin-v3.js)
-    { skin: 'v3', dir: 'v3', admin: 'css/admin-v3.css', login: 'css/admin-v3-login.css', js: 'js/admin-v3.js' },
+    { skin: 'v3', dir: '', admin: 'css/admin-v3.css', login: 'css/admin-v3-login.css', js: 'js/admin-v3.js' },
+    { skin: 'v2', dir: 'v2', admin: 'css/admin-v2.css', login: 'css/admin-v2-login.css' },
 ];
 
 const version = Date.now().toString(36);
-
-function selector(actual, pagina) {
-    const link = (href, txt, activo) =>
-        `<a href="${href}"${activo ? ' aria-current="page"' : ''}>${txt}</a>`;
-    return `\n<nav class="mx-version" aria-label="Cambiar versión del admin">` +
-        link(`/${pagina}`, 'v2 Córcega', actual === 'v2') +
-        link(`/v3/${pagina}`, 'v3 Clarus', actual === 'v3') +
-        link(`https://corcegacafe.com.ar/${pagina}`, 'Actual ↗', false) +
-        `</nav>\n`;
-}
 
 function inyectar(html, archivo, v) {
     const css = (href) => `    <link rel="stylesheet" href="${href}?v=${version}">\n`;
@@ -51,11 +42,9 @@ function inyectar(html, archivo, v) {
         html = html.replace('</head>', css('css/admin-motion.css') + css(v.admin) + '</head>');
         html = html.replace('</body>',
             `<script src="js/admin-motion.js?v=${version}" defer></script>` +
-            (v.js ? `<script type="module" src="${v.js}?v=${version}"></script>` : '') +
-            `${selector(v.skin, 'admin-new.html')}</body>`);
+            (v.js ? `<script type="module" src="${v.js}?v=${version}"></script>` : '') + '</body>');
     } else if (archivo === 'login.html') {
         html = html.replace('</head>', css('css/admin-motion.css') + css(v.login) + '</head>');
-        html = html.replace('</body>', `${selector(v.skin, 'login.html')}</body>`);
     }
     return html;
 }
@@ -76,8 +65,11 @@ for (const v of VARIANTES) {
     }
     for (const a of ARCHIVOS) cpSync(join(ROOT, a), join(dest, a));
     for (const f of htmls) {
+        if (f === 'admin.html' || f === 'admin-new.html') continue; // el admin va aparte
         writeFileSync(join(dest, f), inyectar(readFileSync(join(ROOT, f), 'utf8'), f, v));
     }
+    // admin-new.html (con el skin) se publica como admin.html, que es a donde manda el login
+    writeFileSync(join(dest, 'admin.html'), inyectar(readFileSync(join(ROOT, 'admin-new.html'), 'utf8'), 'admin-new.html', v));
 }
 
 // Sitio de prueba: que ningún buscador lo indexe

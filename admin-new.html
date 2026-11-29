@@ -5,6 +5,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
+    <script>
+        // El admin se usa desde Firebase (corcega-admin.web.app). En corcegacafe.com.ar
+        // redirige y conserva la sección (#...). Con ?original se queda acá, como respaldo.
+        (function () {
+            var h = location.hostname;
+            if ((h === 'corcegacafe.com.ar' || h === 'www.corcegacafe.com.ar') && !/[?&]original\b/.test(location.search)) {
+                location.replace('https://corcega-admin.web.app/admin.html' + (location.hash || '#puntos'));
+            }
+        })();
+    </script>
     <title>Córcega Café - Admin Dash</title>
     <link rel="icon" href="favicon.ico" type="image/x-icon" />
     <!-- Fonts -->
