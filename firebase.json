@@ -38,6 +38,16 @@
       ],
       "redirects": [
         {
+          "source": "/admin",
+          "destination": "/admin.html",
+          "type": 302
+        },
+        {
+          "source": "/admin/",
+          "destination": "/admin.html",
+          "type": 302
+        },
+        {
           "source": "/",
           "destination": "/admin.html",
           "type": 302
