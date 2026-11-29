@@ -27,7 +27,8 @@ const EXCLUIR_HTML = [/^_OLD/, /^emilianofil_/, /^email-/, /^footer-copyright/];
 
 const VARIANTES = [
     // v3 además reorganiza el menú y suma atajos (js/admin-v3.js)
-    { skin: 'v3', dir: '', admin: 'css/admin-v3.css', login: 'css/admin-v3-login.css', js: 'js/admin-v3.js' },
+    { skin: 'v3', dir: '', admin: 'css/admin-v3.css', login: 'css/admin-v3-login.css', js: 'js/admin-v3.js',
+      tituloLogin: 'Panel Administración' },
     { skin: 'v2', dir: 'v2', admin: 'css/admin-v2.css', login: 'css/admin-v2-login.css' },
 ];
 
@@ -45,6 +46,10 @@ function inyectar(html, archivo, v) {
             (v.js ? `<script type="module" src="${v.js}?v=${version}"></script>` : '') + '</body>');
     } else if (archivo === 'login.html') {
         html = html.replace('</head>', css('css/admin-motion.css') + css(v.login) + '</head>');
+        if (v.tituloLogin) {
+            html = html.replace('<h1>Acceso Admin</h1>', `<h1>${v.tituloLogin}</h1>`)
+                .replace('<title>Iniciar Sesión | Córcega Café</title>', `<title>${v.tituloLogin} | Córcega Café</title>`);
+        }
     }
     return html;
 }

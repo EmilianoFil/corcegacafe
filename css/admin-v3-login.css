@@ -25,12 +25,16 @@ body::before { display: none; }
 }
 @keyframes v3-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .menu-style::before {
-    content: "";
-    display: block;
-    width: 44px; height: 44px;
-    margin-bottom: 18px;
-    background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%231F2937'/><g fill='%23fff'><circle cx='64.1' cy='33.1' r='5'/><circle cx='51.1' cy='28' r='5'/><circle cx='37.6' cy='31.8' r='5'/><circle cx='29.1' cy='43' r='5'/><circle cx='29.1' cy='57' r='5'/><circle cx='37.6' cy='68.2' r='5'/><circle cx='51.1' cy='72' r='5'/></g><circle cx='64.1' cy='66.9' r='7' fill='%23BEF264'/></svg>") center / contain no-repeat;
-    filter: drop-shadow(0 8px 14px rgba(31, 41, 55, .25));
+    content: "Córcega Café";
+    display: flex;
+    align-items: center;
+    height: 44px;
+    padding-left: 56px;
+    margin-bottom: 22px;
+    font: 800 1.05rem Inter, sans-serif;
+    letter-spacing: -.02em;
+    color: #0F172A;
+    background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%231F2937'/><g fill='%23fff'><circle cx='64.1' cy='33.1' r='5'/><circle cx='51.1' cy='28' r='5'/><circle cx='37.6' cy='31.8' r='5'/><circle cx='29.1' cy='43' r='5'/><circle cx='29.1' cy='57' r='5'/><circle cx='37.6' cy='68.2' r='5'/><circle cx='51.1' cy='72' r='5'/></g><circle cx='64.1' cy='66.9' r='7' fill='%23BEF264'/></svg>") left center / 44px 44px no-repeat;
 }
 h1 { font-family: Inter, sans-serif; font-size: 1.35rem; font-weight: 800; letter-spacing: -.03em; color: #0F172A; margin: 0; }
 h1::after {
