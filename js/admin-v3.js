@@ -475,6 +475,46 @@ function armarTarjetas() {
     }
 }
 
+/* ══ 5b. Botón para limpiar la búsqueda de Sumar sello ════════════════ */
+function armarLimpiar() {
+    const input = document.getElementById('cliente-search');
+    if (!input) return;
+    // El input se envuelve (no se reemplaza): conserva el autocompletado del panel
+    const caja = document.createElement('span');
+    caja.className = 'v3-campo';
+    input.before(caja);
+    caja.append(input);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'v3-limpiar';
+    btn.setAttribute('aria-label', 'Limpiar búsqueda');
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+    caja.append(btn);
+
+    const mostrar = () => { btn.hidden = !input.value; };
+    const limpiar = () => {
+        input.value = '';
+        // El panel, al recibir "input" vacío, borra el DNI elegido y cierra la lista
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        ['resultado-puntos', 'quick-view'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.style.display = 'none';
+        });
+        mostrar();
+        input.focus();
+    };
+    btn.addEventListener('mousedown', (e) => e.preventDefault()); // que el campo no pierda el foco
+    btn.addEventListener('click', limpiar);
+    input.addEventListener('input', mostrar);
+    input.addEventListener('keydown', (e) => {
+        const lista = document.getElementById('autocomplete-dropdown');
+        if (e.key === 'Escape' && input.value && (!lista || lista.style.display === 'none')) limpiar();
+    });
+    // El panel completa el campo por código al elegir un socio (eso no dispara "input")
+    setInterval(mostrar, 400);
+    mostrar();
+}
+
 /* ══ 6. Barra inferior en el celular ══════════════════════════════════ */
 function armarBarraCelular() {
     const barra = document.createElement('nav');
@@ -495,7 +535,7 @@ function armarBarraCelular() {
 }
 
 /* ══ Arranque ═════════════════════════════════════════════════════════ */
-const pasos = [armarMenu, armarPestanas, armarBuscador, armarInicio, armarTarjetas, armarBarraCelular];
+const pasos = [armarMenu, armarPestanas, armarBuscador, armarInicio, armarTarjetas, armarLimpiar, armarBarraCelular];
 pasos.forEach(p => { try { p(); } catch (e) { console.warn('[v3]', p.name, e); } });
 
 document.querySelectorAll('.section-content').forEach(s =>

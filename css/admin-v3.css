@@ -561,3 +561,16 @@ table.dataTable.no-footer { border-bottom: none; }
     main { padding-bottom: 110px !important; }
     .mx-version { bottom: calc(78px + env(safe-area-inset-bottom)); }
 }
+
+/* Botón ✕ para limpiar la búsqueda de Sumar sello */
+.v3-campo { position: relative; display: block; }
+.v3-campo #cliente-search { padding-right: 46px !important; }
+.v3-limpiar {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    width: 30px; height: 30px; border-radius: 50%; border: 0; cursor: pointer;
+    display: grid; place-items: center; background: #E2E8F0; color: #475569;
+    transition: background-color .15s, color .15s;
+}
+.v3-limpiar svg { width: 14px; height: 14px; }
+.v3-limpiar:hover { background: var(--primary); color: var(--lime); }
+.v3-limpiar:focus-visible { outline: none; box-shadow: var(--v3-focus); }
