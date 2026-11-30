@@ -113,6 +113,187 @@
           ]
         }
       ]
+    },
+    {
+      "site": "corcega-web",
+      "public": "hosting-public",
+      "ignore": [
+        "firebase.json",
+        "**/node_modules/**"
+      ],
+      "rewrites": [
+        {
+          "source": "/_OLD_123_registro",
+          "destination": "/_OLD_123_registro.html"
+        },
+        {
+          "source": "/admin-new",
+          "destination": "/admin-new.html"
+        },
+        {
+          "source": "/admin",
+          "destination": "/admin.html"
+        },
+        {
+          "source": "/admin_estado_cliente",
+          "destination": "/admin_estado_cliente.html"
+        },
+        {
+          "source": "/arrepentimiento",
+          "destination": "/arrepentimiento.html"
+        },
+        {
+          "source": "/cancelar",
+          "destination": "/cancelar.html"
+        },
+        {
+          "source": "/carta-swipe",
+          "destination": "/carta-swipe.html"
+        },
+        {
+          "source": "/carta-test",
+          "destination": "/carta-test.html"
+        },
+        {
+          "source": "/carta",
+          "destination": "/carta.html"
+        },
+        {
+          "source": "/checkout",
+          "destination": "/checkout.html"
+        },
+        {
+          "source": "/cliente",
+          "destination": "/cliente.html"
+        },
+        {
+          "source": "/clientes-lista",
+          "destination": "/clientes-lista.html"
+        },
+        {
+          "source": "/consulta-cliente",
+          "destination": "/consulta-cliente.html"
+        },
+        {
+          "source": "/corcega-menu",
+          "destination": "/corcega-menu.html"
+        },
+        {
+          "source": "/email-carrito-abandonado-ejemplo",
+          "destination": "/email-carrito-abandonado-ejemplo.html"
+        },
+        {
+          "source": "/emilianofil_admin",
+          "destination": "/emilianofil_admin.html"
+        },
+        {
+          "source": "/emilianofil_corcega-menu",
+          "destination": "/emilianofil_corcega-menu.html"
+        },
+        {
+          "source": "/estado-new",
+          "destination": "/estado-new.html"
+        },
+        {
+          "source": "/estado",
+          "destination": "/estado.html"
+        },
+        {
+          "source": "/filtros",
+          "destination": "/filtros.html"
+        },
+        {
+          "source": "/footer-copyright",
+          "destination": "/footer-copyright.html"
+        },
+        {
+          "source": "/graficos",
+          "destination": "/graficos.html"
+        },
+        {
+          "source": "/graficos2",
+          "destination": "/graficos2.html"
+        },
+        {
+          "source": "/login",
+          "destination": "/login.html"
+        },
+        {
+          "source": "/menu-upload",
+          "destination": "/menu-upload.html"
+        },
+        {
+          "source": "/panel",
+          "destination": "/panel.html"
+        },
+        {
+          "source": "/producto",
+          "destination": "/producto.html"
+        },
+        {
+          "source": "/qr",
+          "destination": "/qr.html"
+        },
+        {
+          "source": "/qr1",
+          "destination": "/qr1.html"
+        },
+        {
+          "source": "/recuperar",
+          "destination": "/recuperar.html"
+        },
+        {
+          "source": "/registro-admin",
+          "destination": "/registro-admin.html"
+        },
+        {
+          "source": "/registro",
+          "destination": "/registro.html"
+        },
+        {
+          "source": "/registro_ig_183739",
+          "destination": "/registro_ig_183739.html"
+        },
+        {
+          "source": "/registro_ta_183740",
+          "destination": "/registro_ta_183740.html"
+        },
+        {
+          "source": "/seguimiento",
+          "destination": "/seguimiento.html"
+        },
+        {
+          "source": "/success",
+          "destination": "/success.html"
+        },
+        {
+          "source": "/tienda-cuenta",
+          "destination": "/tienda-cuenta.html"
+        },
+        {
+          "source": "/tienda",
+          "destination": "/tienda.html"
+        },
+        {
+          "source": "/tiendaprueba",
+          "destination": "/tiendaprueba.html"
+        }
+      ],
+      "headers": [
+        {
+          "source": "**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "max-age=600"
+            },
+            {
+              "key": "Access-Control-Allow-Origin",
+              "value": "*"
+            }
+          ]
+        }
+      ]
     }
   ]
 }
