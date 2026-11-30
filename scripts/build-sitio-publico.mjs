@@ -10,7 +10,7 @@
  *   firebase deploy --only hosting:corcega-web --project corcega-loyalty-club
  */
 import { execSync } from 'node:child_process';
-import { rmSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { rmSync, mkdirSync, readdirSync, readFileSync, statSync, copyFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -40,12 +40,16 @@ const recorrer = (dir, base = '') => readdirSync(dir).forEach(n => {
 });
 recorrer(OUT);
 
+// La página de "mantenimiento" también es la de error: Firebase muestra 404.html
+// para cualquier dirección que no exista (detecta sola qué texto mostrar).
+if (existsSync(join(OUT, 'mantenimiento.html'))) copyFileSync(join(OUT, 'mantenimiento.html'), join(OUT, '404.html'));
+
 // GitHub Pages sirve /carta como /carta.html: firebase.json tiene una regla por página.
 // Si se agrega una página nueva y falta su regla, avisar.
 const reglas = JSON.parse(readFileSync(join(ROOT, 'firebase.json'), 'utf8'))
     .hosting.find(h => h.site === 'corcega-web').rewrites.map(r => r.destination);
 const paginas = readdirSync(OUT).filter(f => f.endsWith('.html'));
-const faltan = paginas.filter(p => p !== 'index.html' && !reglas.includes(`/${p}`));
+const faltan = paginas.filter(p => !['index.html', '404.html'].includes(p) && !reglas.includes(`/${p}`));
 if (faltan.length) console.warn(`⚠️  Falta la regla sin ".html" en firebase.json para: ${faltan.join(', ')}`);
 
 console.log(`✔ hosting-public/ listo: ${paginas.length} páginas`);

@@ -127,12 +127,12 @@
           "destination": "/_OLD_123_registro.html"
         },
         {
-          "source": "/admin-new",
-          "destination": "/admin-new.html"
-        },
-        {
           "source": "/admin",
           "destination": "/admin.html"
+        },
+        {
+          "source": "/admin-new",
+          "destination": "/admin-new.html"
         },
         {
           "source": "/admin_estado_cliente",
@@ -147,16 +147,16 @@
           "destination": "/cancelar.html"
         },
         {
+          "source": "/carta",
+          "destination": "/carta.html"
+        },
+        {
           "source": "/carta-swipe",
           "destination": "/carta-swipe.html"
         },
         {
           "source": "/carta-test",
           "destination": "/carta-test.html"
-        },
-        {
-          "source": "/carta",
-          "destination": "/carta.html"
         },
         {
           "source": "/checkout",
@@ -191,12 +191,12 @@
           "destination": "/emilianofil_corcega-menu.html"
         },
         {
-          "source": "/estado-new",
-          "destination": "/estado-new.html"
-        },
-        {
           "source": "/estado",
           "destination": "/estado.html"
+        },
+        {
+          "source": "/estado-new",
+          "destination": "/estado-new.html"
         },
         {
           "source": "/filtros",
@@ -217,6 +217,10 @@
         {
           "source": "/login",
           "destination": "/login.html"
+        },
+        {
+          "source": "/mantenimiento",
+          "destination": "/mantenimiento.html"
         },
         {
           "source": "/menu-upload",
@@ -243,12 +247,12 @@
           "destination": "/recuperar.html"
         },
         {
-          "source": "/registro-admin",
-          "destination": "/registro-admin.html"
-        },
-        {
           "source": "/registro",
           "destination": "/registro.html"
+        },
+        {
+          "source": "/registro-admin",
+          "destination": "/registro-admin.html"
         },
         {
           "source": "/registro_ig_183739",
@@ -267,12 +271,12 @@
           "destination": "/success.html"
         },
         {
-          "source": "/tienda-cuenta",
-          "destination": "/tienda-cuenta.html"
-        },
-        {
           "source": "/tienda",
           "destination": "/tienda.html"
+        },
+        {
+          "source": "/tienda-cuenta",
+          "destination": "/tienda-cuenta.html"
         },
         {
           "source": "/tiendaprueba",

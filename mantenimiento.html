@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Córcega Café — Volvemos en un ratito</title>
+    <link rel="icon" href="/favicon.ico" type="image/x-icon">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Syncopate:wght@400;700&family=Playfair+Display:ital,wght@0,700;1,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <!--
+        Una sola página para dos usos (todas las rutas son absolutas: se sirve en cualquier URL):
+        - /mantenimiento.html → "Estamos haciendo mejoras"
+        - cualquier dirección que no exista (Firebase la muestra como 404.html) → "Esta página se fue a tomar un café"
+        Juego: armar un café, tarjeta de 8 sellos y el caballito que galopa al tocar el logo.
+    -->
+    <style>
+        :root {
+            --bg: #fdfcf7; --dark: #01323f; --coral: #ed7053; --border: #e0dbd2; --muted: #6f6a63;
+            --espresso: #3b2416; --leche: #f2e6d3; --espuma: #fffaf1; --cacao: #6b3f2a; --agua: #cfe4ea;
+        }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; }
+        body {
+            min-height: 100vh; background: var(--bg); color: var(--dark);
+            font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+        .envoltura { max-width: 980px; margin: 0 auto; padding: 28px 20px 120px; }
+
+        header { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+        .logo-caballo {
+            width: 74px; height: 74px; border: 0; padding: 0; background: none; cursor: pointer;
+            border-radius: 50%; transition: transform .2s;
+        }
+        .logo-caballo img { width: 100%; height: 100%; object-fit: contain; }
+        .logo-caballo:hover { transform: rotate(-6deg) scale(1.05); }
+        .logo-caballo:focus-visible { outline: 3px solid var(--coral); outline-offset: 4px; }
+        .logo-letras { width: min(260px, 70vw); height: auto; }
+        .pista { font-size: .78rem; color: var(--muted); margin: 0; }
+
+        h1 {
+            font-family: 'Playfair Display', serif; font-style: italic; font-weight: 700;
+            font-size: clamp(2rem, 5.5vw, 3.2rem); line-height: 1.1; margin: 28px 0 10px; text-align: center;
+        }
+        h1 span { color: var(--coral); }
+        .bajada { text-align: center; font-size: 1.05rem; color: var(--muted); margin: 0 auto 8px; max-width: 560px; line-height: 1.55; }
+        .links { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 18px 0 0; }
+        .links a {
+            text-decoration: none; color: var(--dark); border: 1.5px solid var(--dark); border-radius: 999px;
+            padding: 9px 18px; font-weight: 600; font-size: .9rem; transition: background .15s, color .15s;
+        }
+        .links a:hover { background: var(--dark); color: #fff; }
+        .links a.principal { background: var(--coral); border-color: var(--coral); color: #fff; }
+        .links a.principal:hover { background: #d95c40; border-color: #d95c40; }
+
+        .juego {
+            display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; margin-top: 40px;
+        }
+        .tarjeta {
+            background: #fff; border: 1px solid var(--border); border-radius: 22px; padding: 24px;
+            box-shadow: 0 10px 30px -18px rgba(1, 50, 63, .35);
+        }
+        .tarjeta h2 {
+            font-family: Syncopate, sans-serif; font-size: .78rem; letter-spacing: .14em; text-transform: uppercase;
+            margin: 0 0 4px; color: var(--dark);
+        }
+        .tarjeta .sub { margin: 0 0 18px; color: var(--muted); font-size: .9rem; }
+
+        /* ── 1. Armá tu café ── */
+        .barra { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 22px; align-items: center; }
+        .taza-zona { position: relative; height: 230px; display: flex; align-items: flex-end; justify-content: center; }
+        .vapor { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 90px; height: 70px; opacity: 0; transition: opacity .4s; }
+        .vapor.on { opacity: 1; }
+        .vapor path { fill: none; stroke: #c9bfb2; stroke-width: 3; stroke-linecap: round; animation: humo 2.4s ease-in-out infinite; }
+        .vapor path:nth-child(2) { animation-delay: .5s; }
+        .vapor path:nth-child(3) { animation-delay: 1s; }
+        @keyframes humo { 0% { opacity: 0; transform: translateY(14px); } 40% { opacity: .9; } 100% { opacity: 0; transform: translateY(-10px); } }
+        .taza { position: relative; width: 150px; height: 150px; }
+        .vaso {
+            position: absolute; inset: 0 32px 0 0; border: 5px solid var(--dark); border-top: 0;
+            border-radius: 0 0 46px 46px; overflow: hidden; background: #fff;
+            display: flex; flex-direction: column-reverse;
+        }
+        .asa {
+            position: absolute; right: 0; top: 28px; width: 37px; height: 56px;
+            border: 5px solid var(--dark); border-left: 0; border-radius: 0 26px 26px 0;
+        }
+        .plato { position: absolute; left: -18px; right: 4px; bottom: -12px; height: 12px; background: var(--dark); border-radius: 0 0 40px 40px; }
+        .capa { height: 0; transition: height .55s cubic-bezier(.34, 1.4, .64, 1); flex-shrink: 0; }
+        .capa.espresso { background: var(--espresso); }
+        .capa.leche { background: var(--leche); }
+        .capa.espuma { background: radial-gradient(circle at 20% 40%, #fff 0 3px, transparent 4px) 0 0 / 14px 12px, var(--espuma); }
+        .capa.cacao { background: var(--cacao); }
+        .capa.agua { background: var(--agua); }
+        .vaso.tomando .capa { height: 0 !important; transition: height .9s ease-in; }
+
+        .ingredientes { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+        .ingredientes button, .acciones button {
+            font: 600 .88rem Inter, sans-serif; border-radius: 12px; padding: 11px 10px; cursor: pointer;
+            border: 1.5px solid var(--border); background: var(--bg); color: var(--dark);
+            display: flex; align-items: center; gap: 8px; justify-content: center; transition: transform .12s, border-color .12s;
+        }
+        .ingredientes button:hover { border-color: var(--dark); transform: translateY(-1px); }
+        .ingredientes button:active { transform: scale(.96); }
+        .ingredientes button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+        .gota { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .12); flex-shrink: 0; }
+        .nombre-cafe {
+            margin: 16px 0 0; font-family: 'Playfair Display', serif; font-style: italic; font-size: 1.35rem;
+            min-height: 1.6em; color: var(--dark);
+        }
+        .nota-cafe { margin: 2px 0 0; color: var(--muted); font-size: .85rem; min-height: 1.3em; }
+        .acciones { display: flex; gap: 8px; margin-top: 14px; }
+        .acciones .tomar { background: var(--coral); border-color: var(--coral); color: #fff; flex: 1; }
+        .acciones .tomar:hover { background: #d95c40; }
+        .acciones .tomar:disabled { opacity: .5; cursor: not-allowed; }
+        .acciones .tirar { flex: 0 0 auto; padding-inline: 16px; }
+
+        /* ── 2. Tarjeta de sellos ── */
+        .sellos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 6px 0 16px; }
+        .sello {
+            aspect-ratio: 1; border-radius: 50%; border: 2.5px dashed #cfc6b8; display: grid; place-items: center;
+            color: #fff; font-size: 1.3rem;
+        }
+        .sello.lleno { border: 2.5px solid var(--dark); background: var(--dark); animation: golpe .5s cubic-bezier(.34, 1.56, .64, 1); }
+        .sello.premio { border-color: var(--coral); }
+        .sello.premio.lleno { background: var(--coral); border-color: var(--coral); }
+        .sello svg { width: 46%; height: 46%; }
+        @keyframes golpe { 0% { transform: scale(.4) rotate(-12deg); } 60% { transform: scale(1.12) rotate(4deg); } 100% { transform: none; } }
+        .estado-sellos { font-size: .9rem; color: var(--muted); margin: 0; min-height: 2.6em; line-height: 1.45; }
+        .contador { display: flex; gap: 14px; margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--border); font-size: .82rem; color: var(--muted); flex-wrap: wrap; }
+        .contador strong { color: var(--dark); font-size: 1rem; }
+
+        /* ── 3. El caballito galopa ── */
+        .galope {
+            position: fixed; bottom: 18px; left: 0; width: 86px; pointer-events: none; z-index: 20;
+            animation: galopa 2.6s linear forwards;
+        }
+        .galope img { width: 100%; display: block; animation: trote .32s ease-in-out infinite; }
+        @keyframes galopa { from { transform: translateX(-120px); } to { transform: translateX(calc(100vw + 40px)); } }
+        @keyframes trote { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-12px) rotate(3deg); } }
+        .polvo { position: fixed; bottom: 16px; width: 10px; height: 10px; border-radius: 50%; background: #d9cdbb; pointer-events: none; z-index: 19; animation: polvo .9s ease-out forwards; }
+        @keyframes polvo { from { opacity: .8; transform: scale(.6); } to { opacity: 0; transform: scale(2.6) translateY(-8px); } }
+
+        .confeti { position: fixed; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
+        .confeti span { position: absolute; top: -20px; font-size: 22px; animation: cae linear forwards; }
+        @keyframes cae { to { transform: translateY(110vh) rotate(540deg); } }
+
+        footer { text-align: center; margin-top: 40px; color: var(--muted); font-size: .85rem; line-height: 1.6; }
+        footer a { color: var(--dark); font-weight: 600; }
+
+        @media (max-width: 760px) {
+            .juego { grid-template-columns: 1fr; }
+            .barra { grid-template-columns: 1fr; }
+            .taza-zona { height: 210px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="envoltura">
+        <header>
+            <button type="button" class="logo-caballo" id="caballo" aria-label="Hacer galopar al caballito">
+                <img src="/css/img/Corcega_Logo_Original.png" alt="">
+            </button>
+            <img class="logo-letras" src="/css/img/Corcega_Logo_Letras_Azul.png" alt="Córcega, rebeldía cafetera">
+            <p class="pista">(tocá el caballito)</p>
+        </header>
+
+        <h1 id="titulo">Estamos tostando <span>mejoras</span></h1>
+        <p class="bajada" id="bajada">El sitio vuelve en un ratito. Mientras tanto, prepará un café acá abajo.</p>
+        <nav class="links" id="links" aria-label="Accesos"></nav>
+
+        <section class="juego" aria-label="Juego: prepará tu café">
+            <div class="tarjeta">
+                <h2>Armá tu café</h2>
+                <p class="sub">Sumá ingredientes y fijate qué te sale.</p>
+                <div class="barra">
+                    <div class="taza-zona" aria-hidden="true">
+                        <svg class="vapor" id="vapor" viewBox="0 0 90 70"><path d="M25 66c-8-10 8-16 0-26s6-16 0-24"/><path d="M45 66c-8-10 8-16 0-26s6-16 0-24"/><path d="M65 66c-8-10 8-16 0-26s6-16 0-24"/></svg>
+                        <div class="taza">
+                            <div class="vaso" id="vaso"></div>
+                            <div class="asa"></div>
+                            <div class="plato"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="ingredientes" id="ingredientes"></div>
+                        <p class="nombre-cafe" id="nombre" aria-live="polite">Taza vacía</p>
+                        <p class="nota-cafe" id="nota">Arrancá por el espresso.</p>
+                        <div class="acciones">
+                            <button type="button" class="tomar" id="tomar" disabled>Tomarlo y sumar sello</button>
+                            <button type="button" class="tirar" id="tirar" aria-label="Vaciar la taza">Vaciar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tarjeta">
+                <h2>Tu tarjeta de sellos</h2>
+                <p class="sub">Cada café que te tomás suma un sello.</p>
+                <div class="sellos" id="sellos" role="img" aria-label="Tarjeta de 8 sellos"></div>
+                <p class="estado-sellos" id="estado-sellos" aria-live="polite">Te faltan 8 sellos para el café de regalo.</p>
+                <div class="contador">
+                    <span>Cafés tomados: <strong id="n-cafes">0</strong></span>
+                    <span>Galopes: <strong id="n-galopes">0</strong></span>
+                </div>
+            </div>
+        </section>
+
+        <footer>
+            Córcega Café · Caballito, Buenos Aires<br>
+            Los sellos de acá son de mentira. Los de verdad te esperan en el local, con la <a href="https://corcegacafe.com.ar/registro.html">tarjeta del Club</a>.
+        </footer>
+    </div>
+
+    <script>
+    (function () {
+        // ── ¿Mantenimiento o página que no existe? ──
+        var esMantenimiento = /\/mantenimiento(\.html)?\/?$/.test(location.pathname);
+        if (!esMantenimiento) {
+            document.title = 'Córcega Café — Esta página se fue a tomar un café';
+            document.getElementById('titulo').innerHTML = 'Esta página se fue a <span>tomar un café</span>';
+            document.getElementById('bajada').textContent = 'No encontramos lo que buscabas. Probá con la carta o la tienda, o quedate a preparar un café.';
+            document.getElementById('links').innerHTML =
+                '<a class="principal" href="/carta.html">Ver la carta</a><a href="/tienda.html">Ir a la tienda</a><a href="/">Inicio</a>';
+        }
+
+        // ── 1. Armá tu café ──
+        var INGREDIENTES = [
+            { id: 'espresso', txt: 'Espresso', color: 'var(--espresso)' },
+            { id: 'leche', txt: 'Leche', color: 'var(--leche)' },
+            { id: 'espuma', txt: 'Espuma', color: 'var(--espuma)' },
+            { id: 'cacao', txt: 'Cacao', color: 'var(--cacao)' },
+            { id: 'agua', txt: 'Agua caliente', color: 'var(--agua)' }
+        ];
+        var MAX = 6, ALTO = 100 / MAX;
+        var taza = [];
+        var vaso = document.getElementById('vaso');
+        var cont = document.getElementById('ingredientes');
+        var nombre = document.getElementById('nombre');
+        var nota = document.getElementById('nota');
+        var btnTomar = document.getElementById('tomar');
+
+        INGREDIENTES.forEach(function (ing) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.innerHTML = '<span class="gota" style="background:' + ing.color + '"></span>' + ing.txt;
+            b.addEventListener('click', function () { agregar(ing.id); });
+            cont.appendChild(b);
+        });
+
+        function cuenta(id) { return taza.filter(function (x) { return x === id; }).length; }
+
+        function bautizar() {
+            var e = cuenta('espresso'), l = cuenta('leche'), f = cuenta('espuma'), c = cuenta('cacao'), a = cuenta('agua');
+            if (!taza.length) return ['Taza vacía', 'Arrancá por el espresso.'];
+            if (e === 0) {
+                if (c && l) return ['Chocolatada', 'Rica, pero acá somos cafeteros 😏'];
+                if (l && !f && !c && !a) return ['Un vaso de leche', '¿Seguro? Le falta el café.'];
+                if (f && !l && !c && !a) return ['Pura espuma', 'Mucho ruido y pocas nueces.'];
+                if (a && !l && !f && !c) return ['Agua caliente', 'Respetable. Para el mate, en otro lado.'];
+                return ['Algo experimental', 'Ponele un espresso, dale.'];
+            }
+            if (c && (l || f)) return ['Mocaccino', 'Café, cacao y leche: un abrazo.'];
+            if (a && !l && !f && !c) return [e > 1 ? 'Americano cargado' : 'Americano', 'Largo y tranquilo.'];
+            if (f && l) return [f > 1 ? 'Cappuccino bien espumoso' : 'Cappuccino', 'Clásico que nunca falla.'];
+            if (f && !l) return ['Macchiato', 'Espresso con una nube arriba.'];
+            if (l) return [l >= 2 ? 'Latte' : 'Cortado', l >= 2 ? 'Suave y cremoso.' : 'El de todas las mañanas.'];
+            if (e === 1) return ['Espresso', 'Corto, intenso, perfecto.'];
+            if (e === 2) return ['Doppio', 'Doble. Se viene un día largo.'];
+            return ['Triple espresso', '¿Dormiste algo anoche? 😵'];
+        }
+
+        function pintar() {
+            var r = bautizar();
+            nombre.textContent = r[0];
+            nota.textContent = taza.length >= MAX ? 'Taza llena. ¡A tomarlo!' : r[1];
+            btnTomar.disabled = !taza.length;
+            document.getElementById('vapor').classList.toggle('on', cuenta('espresso') > 0 || cuenta('agua') > 0);
+            [].forEach.call(cont.children, function (b) { b.disabled = taza.length >= MAX; });
+        }
+
+        function agregar(id) {
+            if (taza.length >= MAX) return;
+            taza.push(id);
+            var capa = document.createElement('div');
+            capa.className = 'capa ' + id;
+            vaso.appendChild(capa);
+            requestAnimationFrame(function () { requestAnimationFrame(function () { capa.style.height = ALTO + '%'; }); });
+            pintar();
+        }
+
+        function vaciar(callback) {
+            vaso.classList.add('tomando');
+            setTimeout(function () {
+                vaso.innerHTML = '';
+                vaso.classList.remove('tomando');
+                taza = [];
+                pintar();
+                if (callback) callback();
+            }, 900);
+        }
+
+        btnTomar.addEventListener('click', function () {
+            if (!taza.length) return;
+            var tomado = bautizar()[0];
+            btnTomar.disabled = true;
+            vaciar(function () {
+                nombre.textContent = 'Te tomaste un ' + tomado.toLowerCase();
+                nota.textContent = '¿Otro?';
+                sumarSello();
+            });
+        });
+        document.getElementById('tirar').addEventListener('click', function () { if (taza.length) vaciar(); });
+
+        // ── 2. Tarjeta de sellos ──
+        var sellosEl = document.getElementById('sellos');
+        var estado = document.getElementById('estado-sellos');
+        var sellos = 0, cafes = 0;
+        var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+        var REGALO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>';
+        for (var i = 0; i < 8; i++) {
+            var s = document.createElement('span');
+            s.className = 'sello' + (i === 7 ? ' premio' : '');
+            if (i === 7) { s.innerHTML = REGALO; s.style.color = 'var(--coral)'; }
+            sellosEl.appendChild(s);
+        }
+        function sumarSello() {
+            cafes++;
+            document.getElementById('n-cafes').textContent = cafes;
+            if (sellos >= 8) { // tarjeta llena: arranca otra
+                sellos = 0;
+                [].forEach.call(sellosEl.children, function (el, i) {
+                    el.classList.remove('lleno');
+                    el.innerHTML = i === 7 ? REGALO : '';
+                    if (i === 7) el.style.color = 'var(--coral)';
+                });
+            }
+            var el = sellosEl.children[sellos];
+            el.classList.add('lleno');
+            el.style.color = '#fff';
+            el.innerHTML = sellos === 7 ? REGALO : CHECK;
+            sellos++;
+            if (sellos === 8) {
+                estado.textContent = '¡Tarjeta completa! Este café va por la casa (de mentirita 😉). El próximo sello arranca una tarjeta nueva.';
+                confeti();
+            } else {
+                var faltan = 8 - sellos;
+                estado.textContent = faltan === 1 ? '¡Te falta 1 sello para el café de regalo!' : 'Te faltan ' + faltan + ' sellos para el café de regalo.';
+            }
+        }
+
+        function confeti() {
+            var capa = document.createElement('div');
+            capa.className = 'confeti';
+            var piezas = ['☕', '🤎', '✨', '☕', '🐎'];
+            for (var i = 0; i < 36; i++) {
+                var p = document.createElement('span');
+                p.textContent = piezas[i % piezas.length];
+                p.style.left = Math.random() * 100 + 'vw';
+                p.style.animationDuration = (1.6 + Math.random() * 1.6) + 's';
+                p.style.animationDelay = Math.random() * .5 + 's';
+                capa.appendChild(p);
+            }
+            document.body.appendChild(capa);
+            setTimeout(function () { capa.remove(); }, 4000);
+        }
+
+        // ── 3. El caballito galopa ──
+        var galopes = 0;
+        document.getElementById('caballo').addEventListener('click', function () {
+            galopes++;
+            document.getElementById('n-galopes').textContent = galopes;
+            var g = document.createElement('div');
+            g.className = 'galope';
+            g.innerHTML = '<img src="/css/img/Corcega_Logo_Original.png" alt="">';
+            document.body.appendChild(g);
+            var t0 = performance.now();
+            var polvo = setInterval(function () {
+                var x = g.getBoundingClientRect().left;
+                var d = document.createElement('span');
+                d.className = 'polvo';
+                d.style.left = (x + 10) + 'px';
+                document.body.appendChild(d);
+                setTimeout(function () { d.remove(); }, 900);
+                if (performance.now() - t0 > 2600) clearInterval(polvo);
+            }, 140);
+            setTimeout(function () { g.remove(); }, 2700);
+        });
+
+        pintar();
+    })();
+    </script>
+</body>
+</html>
