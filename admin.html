@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow">
   <script>
-    // El admin se usa desde Firebase (corcega-admin.web.app). En corcegacafe.com.ar
+    // El admin se usa en admin.corcegacafe.com.ar (Firebase). En corcegacafe.com.ar
     // (/admin y /admin.html) redirige y conserva la sección (#...). Con ?original se queda acá.
     (function () {
       var h = location.hostname, original = false;
@@ -15,7 +15,7 @@
         original = sessionStorage.getItem('adminOriginal') === '1';
       } catch (e) { original = /[?&]original\b/.test(location.search); }
       if ((h === 'corcegacafe.com.ar' || h === 'www.corcegacafe.com.ar') && !original) {
-        location.replace('https://corcega-admin.web.app/admin.html' + (location.hash || '#puntos'));
+        location.replace('https://admin.corcegacafe.com.ar/admin.html' + (location.hash || '#puntos'));
       }
     })();
   </script>

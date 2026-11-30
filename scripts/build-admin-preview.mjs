@@ -5,8 +5,11 @@
  * inyecta el skin. El admin queda en admin.html (admin-new.html redirige ahí,
  * ver firebase.json).
  *
- *   hosting-admin/        → v3 "Clarus", el admin en uso  (https://corcega-admin.web.app/admin.html)
- *   hosting-admin/v2/     → v2 "Córcega full", de referencia (https://corcega-admin.web.app/v2/admin.html)
+ *   hosting-admin/        → v3 "Clarus", el admin en uso  (https://admin.corcegacafe.com.ar/admin.html)
+ *   hosting-admin/v2/     → v2 "Córcega full", de referencia (https://admin.corcegacafe.com.ar/v2/admin.html)
+ *
+ * Las direcciones viejas corcega-admin.web.app / .firebaseapp.com redirigen al
+ * subdominio (script al inicio de cada página).
  *
  * Uso (desde la raíz del repo):
  *   node scripts/build-admin-preview.mjs
@@ -34,9 +37,18 @@ const VARIANTES = [
 
 const version = Date.now().toString(36);
 
+// Si la página se abre en la dirección vieja de Firebase, pasa al subdominio (misma ruta y sección)
+const A_SUBDOMINIO = `<script>(function () {
+        var h = location.hostname;
+        if (h === 'corcega-admin.web.app' || h === 'corcega-admin.firebaseapp.com') {
+            location.replace('https://admin.corcegacafe.com.ar' + location.pathname + location.search + location.hash);
+        }
+    })();</script>`;
+
 function inyectar(html, archivo, v) {
     const css = (href) => `    <link rel="stylesheet" href="${href}?v=${version}">\n`;
     if (!html.includes('</head>') || !html.includes('</body>')) throw new Error(`${archivo} no tiene </head> o </body>`);
+    html = html.replace(/<head>/i, `<head>\n    ${A_SUBDOMINIO}`);
 
     if (archivo === 'admin-new.html') {
         html = html.replace('<html lang="es">', `<html lang="es" data-skin="${v.skin}">`);
