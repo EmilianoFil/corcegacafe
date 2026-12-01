@@ -2,41 +2,56 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
-    // Menú PDF público (ya existente)
+    // Los clientes de la tienda también inician sesión en este proyecto, así
+    // que "tener sesión" NO alcanza para subir o borrar archivos. Admin = mismo
+    // criterio que firestore.rules y js/admin-guard.js: uno de los dos mails
+    // maestros, o un doc en admins/{uid} o admin/{uid} de Firestore.
+    function isMaestro() {
+      return request.auth != null && request.auth.token.email in ['emilianofilgueira@gmail.com', 'lemacafesrl@gmail.com'];
+    }
+    function isAdmin() {
+      return isMaestro() || (request.auth != null && (
+        firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid)) ||
+        firestore.exists(/databases/(default)/documents/admin/$(request.auth.uid))
+      ));
+    }
+    function esImagen(maxMB) {
+      return request.resource.contentType.matches('image/.*') && request.resource.size < maxMB * 1024 * 1024;
+    }
+
+    // Menú PDF público (menu-upload.html)
     match /menu.pdf {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow create, update: if isAdmin() && request.resource.contentType == 'application/pdf' && request.resource.size < 30 * 1024 * 1024;
+      allow delete: if isAdmin();
     }
 
-    // Fotos de la carta digital
+    // Fotos de la carta digital (admin-carta.js)
     match /carta/{platoId}/{filename} {
       allow read: if true;
-      allow write: if request.auth != null;
-      allow delete: if request.auth != null;
+      allow create, update: if isAdmin() && esImagen(10);
+      allow delete: if isAdmin();
     }
 
-    // Imágenes de productos de tienda (ya existente)
+    // Imágenes de productos de la tienda (admin-tienda.js)
     match /productos/{allPaths=**} {
       allow read: if true;
-      allow write: if request.auth != null;
-      allow delete: if request.auth != null;
+      allow create, update: if isAdmin() && esImagen(10);
+      allow delete: if isAdmin();
     }
 
     // Flyers de campañas
     match /flyers/{filename} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow create, update: if isAdmin() && esImagen(10);
+      allow delete: if isAdmin();
     }
 
-    // Imágenes de campañas de mails masivos (solo admins)
+    // Imágenes de campañas de mails masivos (admin-new.html): solo los mails maestros
     match /campanas/{filename} {
       allow read: if true;
-      allow write: if request.auth != null &&
-        (request.auth.token.email == 'emilianofilgueira@gmail.com' ||
-         request.auth.token.email == 'lemacafesrl@gmail.com');
-      allow delete: if request.auth != null &&
-        (request.auth.token.email == 'emilianofilgueira@gmail.com' ||
-         request.auth.token.email == 'lemacafesrl@gmail.com');
+      allow create, update: if isMaestro() && esImagen(10);
+      allow delete: if isMaestro();
     }
   }
 }
