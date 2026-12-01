@@ -168,6 +168,13 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // PEDÍ Y RETIRÁ: clientes habilitados para "pago al retirar".
+    // Cada cliente solo puede ver si él está en la lista (no la lista entera);
+    // agregar o quitar es solo del admin (lo cubre la regla general de abajo).
+    match /retiro_confianza/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+    }
+
     // QRs: redirectores propios. Lectura pública (la necesita la página de
     // redirección), solo admin crea/edita/borra.
     match /qrs/{docId} {

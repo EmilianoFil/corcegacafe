@@ -175,6 +175,10 @@
           "destination": "/carta-test.html"
         },
         {
+          "source": "/retirar",
+          "destination": "/retirar.html"
+        },
+        {
           "source": "/checkout",
           "destination": "/checkout.html"
         },

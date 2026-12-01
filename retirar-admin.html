@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Pedidos para retirar · Córcega Admin</title>
+<link rel="icon" href="favicon.ico" type="image/x-icon">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Prototipo (no está en el menú del admin): configuración de "Pedí y retirá".
+     Guarda en config/retiro, marca carta_platos.paraRetirar y maneja la lista
+     retiro_confianza/{uid}. Mismo sistema visual que el admin v3. */
+  :root {
+    --bg: #F8FAFC; --surface: #fff; --surface-2: #F1F5F9;
+    --ink: #0F172A; --ink-2: #334155; --muted: #64748B;
+    --line: #E2E8F0; --line-2: #CBD5E1;
+    --grafito: #1F2937;
+    --lime: #BEF264; --lime-soft: #ECFCCB; --lime-strong: #84CC16; --lime-ink: #3F6212;
+    --warn: #B45309; --warn-soft: #FEF3C7; --err: #B91C1C; --err-soft: #FEE2E2;
+    --radius: 16px;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 12px rgba(15, 23, 42, .04);
+    --focus: 0 0 0 3px #ECFCCB, 0 0 0 4px rgba(132, 204, 22, .55);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.45; }
+  a { color: inherit; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: none; box-shadow: var(--focus); }
+
+  .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: rgba(248, 250, 252, .9); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .logo { width: 30px; height: 30px; border-radius: 9px; background: var(--grafito); display: grid; place-items: center; flex-shrink: 0; }
+  .logo span { width: 10px; height: 10px; border-radius: 50%; background: var(--lime); }
+  .topbar h1 { font-size: 15px; margin: 0; font-weight: 700; }
+  .topbar .sp { flex: 1; }
+  .tag-prueba { font-size: 11px; font-weight: 700; color: var(--warn); background: var(--warn-soft); padding: 3px 8px; border-radius: 20px; }
+  .btn { border: 1px solid var(--line-2); background: var(--surface); border-radius: 10px; padding: 8px 14px; font-weight: 600; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-dark { background: var(--grafito); color: #fff; border-color: var(--grafito); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 80px; display: grid; gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; }
+  .card h2 { font-size: 15px; margin: 0 0 4px; }
+  .card .desc { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+
+  .fila { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .fila:first-of-type { border-top: none; }
+  .fila .txt { flex: 1; min-width: 0; }
+  .fila .tit { font-weight: 600; }
+  .fila .sub { color: var(--muted); font-size: 12.5px; }
+
+  /* Interruptor */
+  .switch { position: relative; width: 44px; height: 26px; flex-shrink: 0; }
+  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+  .switch .pista { position: absolute; inset: 0; border-radius: 20px; background: var(--line-2); transition: background .15s; }
+  .switch .pista::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
+  .switch input:checked + .pista { background: var(--lime-strong); }
+  .switch input:checked + .pista::after { transform: translateX(18px); }
+  .switch input:focus-visible + .pista { box-shadow: var(--focus); }
+  .switch input:disabled { cursor: not-allowed; }
+  .switch input:disabled + .pista { opacity: .5; }
+
+  /* Selector segmentado */
+  .segmentos { display: inline-flex; background: var(--surface-2); border-radius: 10px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+  .segmentos button { border: none; background: none; border-radius: 8px; padding: 7px 12px; font-weight: 600; font-size: 13px; color: var(--ink-2); }
+  .segmentos button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(15,23,42,.12); }
+
+  .dias-sel { display: flex; gap: 6px; flex-wrap: wrap; }
+  .dias-sel button { width: 42px; height: 36px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface); font-weight: 600; font-size: 12.5px; }
+  .dias-sel button[aria-pressed="true"] { background: var(--grafito); color: #fff; border-color: var(--grafito); }
+
+  .grid-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 14px; }
+  label.campo { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .input { border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 11px; background: var(--surface); width: 100%; font-size: 14px; color: var(--ink); }
+  textarea.input { resize: vertical; min-height: 60px; }
+
+  .aviso { border-radius: 12px; padding: 10px 12px; font-size: 13px; margin-top: 12px; }
+  .aviso.warn { background: var(--warn-soft); color: var(--warn); }
+  .aviso.err { background: var(--err-soft); color: var(--err); }
+  .aviso.ok { background: var(--lime-soft); color: var(--lime-ink); }
+
+  .barra-guardar { display: flex; align-items: center; gap: 12px; justify-content: flex-end; margin-top: 16px; }
+  .estado-guardado { color: var(--muted); font-size: 12.5px; }
+
+  /* Platos */
+  .herramientas { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .herramientas .input { flex: 1; min-width: 180px; }
+  .contador { font-size: 12.5px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+  .sec-titulo { font-size: 11.5px; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); font-weight: 700; margin: 16px 0 2px; }
+  .plato-fila { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .plato-fila img, .plato-fila .sin-foto { width: 40px; height: 40px; border-radius: 9px; object-fit: cover; background: var(--surface-2); flex-shrink: 0; }
+  .plato-fila .txt { flex: 1; min-width: 0; }
+  .plato-fila .nom { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plato-fila .pre { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .chip-warn { font-size: 11px; font-weight: 700; color: var(--warn); background: var(--warn-soft); padding: 2px 7px; border-radius: 20px; margin-left: 6px; }
+
+  /* Clientes */
+  .cliente-fila { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; font-weight: 700; color: var(--ink-2); flex-shrink: 0; font-size: 13px; }
+  .cliente-fila .txt { flex: 1; min-width: 0; }
+  .cliente-fila .nom { font-weight: 600; }
+  .cliente-fila .mail { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vacio { color: var(--muted); font-size: 13px; padding: 12px 0; }
+  .cargando { color: var(--muted); font-size: 13px; padding: 12px 0; }
+
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--grafito); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 13px; z-index: 50; box-shadow: 0 6px 18px rgba(0,0,0,.2); max-width: calc(100% - 32px); }
+
+  @media (max-width: 560px) {
+    .topbar { padding: 10px 16px; }
+    .topbar .btn span { display: none; }
+    .card { padding: 16px; }
+    .fila { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo" aria-hidden="true"><span></span></div>
+  <h1>Pedidos para retirar</h1>
+  <span class="tag-prueba">Prueba</span>
+  <div class="sp"></div>
+  <a class="btn" id="link-carta" href="retirar.html" target="_blank" rel="noopener">↗ <span>Ver la carta para retirar</span></a>
+</header>
+
+<main id="main" hidden>
+
+  <!-- 1. Estado general -->
+  <section class="card">
+    <h2>Estado</h2>
+    <p class="desc">Pausá los pedidos cuando la cocina esté a full o cerrada. Los clientes ven el mensaje de pausa.</p>
+    <div class="fila">
+      <div class="txt">
+        <div class="tit">Recibir pedidos</div>
+        <div class="sub" id="sub-activo"></div>
+      </div>
+      <label class="switch"><input type="checkbox" id="cfg-activo" aria-label="Recibir pedidos"><span class="pista"></span></label>
+    </div>
+    <label class="campo" id="bloque-pausa">Mensaje cuando está en pausa
+      <textarea class="input" id="cfg-mensaje" maxlength="200"></textarea>
+    </label>
+  </section>
+
+  <!-- 2. Medios de pago -->
+  <section class="card">
+    <h2>Medios de pago</h2>
+    <p class="desc">Encendé los que quieras. Cada cliente ve solo los que tiene habilitados.</p>
+    <div class="fila">
+      <div class="txt">
+        <div class="tit">Mercado Pago</div>
+        <div class="sub">Pago online por adelantado</div>
+      </div>
+      <label class="switch"><input type="checkbox" id="cfg-mp" aria-label="Mercado Pago"><span class="pista"></span></label>
+    </div>
+    <div class="fila">
+      <div class="txt">
+        <div class="tit">Pago al retirar</div>
+        <div class="sub" id="sub-alretirar"></div>
+      </div>
+      <div class="segmentos" id="cfg-alretirar" role="group" aria-label="Pago al retirar">
+        <button data-v="off">Apagado</button>
+        <button data-v="confianza">Solo de confianza</button>
+        <button data-v="todos">Todos</button>
+      </div>
+    </div>
+    <div class="aviso err" id="aviso-pagos" hidden>Tiene que quedar al menos un medio de pago encendido.</div>
+    <div class="aviso warn" id="aviso-confianza" hidden></div>
+  </section>
+
+  <!-- 3. Horarios -->
+  <section class="card">
+    <h2>Horarios de retiro</h2>
+    <p class="desc">Los clientes eligen un horario dentro de esta franja, con el margen mínimo de preparación.</p>
+    <div class="dias-sel" id="cfg-dias" role="group" aria-label="Días que se toman pedidos"></div>
+    <div class="grid-campos">
+      <label class="campo">Desde<input class="input" type="time" id="cfg-desde" step="300"></label>
+      <label class="campo">Hasta<input class="input" type="time" id="cfg-hasta" step="300"></label>
+      <label class="campo">Margen de preparación
+        <select class="input" id="cfg-anticipacion">
+          <option value="15">15 minutos</option><option value="20">20 minutos</option>
+          <option value="30">30 minutos</option><option value="45">45 minutos</option>
+          <option value="60">1 hora</option><option value="90">1 hora y media</option>
+        </select>
+      </label>
+      <label class="campo">Horarios cada
+        <select class="input" id="cfg-intervalo">
+          <option value="10">10 minutos</option><option value="15">15 minutos</option>
+          <option value="30">30 minutos</option>
+        </select>
+      </label>
+      <label class="campo">Se puede pedir para
+        <select class="input" id="cfg-adelante">
+          <option value="0">Solo hoy</option><option value="1">Hoy y mañana</option>
+        </select>
+      </label>
+    </div>
+    <div class="aviso err" id="aviso-horario" hidden></div>
+  </section>
+
+  <div class="barra-guardar">
+    <span class="estado-guardado" id="estado-guardado"></span>
+    <button class="btn btn-dark" id="btn-guardar" disabled>Guardar cambios</button>
+  </div>
+
+  <!-- 4. Platos -->
+  <section class="card">
+    <h2>Platos para retirar</h2>
+    <p class="desc">Marcá qué platos de la carta se pueden pedir para retirar. Se guarda al tocar el interruptor.</p>
+    <div class="herramientas">
+      <input class="input" type="search" id="buscar-plato" placeholder="Buscar plato…" aria-label="Buscar plato">
+      <span class="contador" id="contador-platos"></span>
+    </div>
+    <div id="lista-platos"><p class="cargando">Cargando platos…</p></div>
+  </section>
+
+  <!-- 5. Clientes de confianza -->
+  <section class="card">
+    <h2>Clientes de confianza</h2>
+    <p class="desc">Pueden elegir <strong>pago al retirar</strong> cuando está en "Solo de confianza". Si alguien no pasa a buscar un pedido, se lo sacás.</p>
+    <div id="lista-confianza"><p class="cargando">Cargando…</p></div>
+    <div class="herramientas" style="margin-top:16px">
+      <input class="input" type="search" id="buscar-cliente" placeholder="Buscar cliente por nombre, email o DNI para agregar…" aria-label="Buscar cliente">
+    </div>
+    <div id="resultados-clientes"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script type="module">
+import { db } from './js/firebase-config.js';
+import { requireAdmin } from './js/admin-guard.js';
+import {
+  collection, getDocs, getDoc, setDoc, updateDoc, deleteDoc, doc, serverTimestamp
+} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+// Debe coincidir con CONFIG_DEFAULT de retirar.html
+const CONFIG_DEFAULT = {
+  activo: true,
+  mensajePausa: 'Por ahora no estamos tomando pedidos para retirar. ¡Volvé a intentar más tarde!',
+  pagos: { mercadopago: true, alRetirar: 'confianza' },
+  horario: { dias: [1, 2, 3, 4, 5, 6], desde: '09:00', hasta: '19:00' },
+  anticipacionMin: 30,
+  intervaloMin: 15,
+  diasAdelante: 1,
+};
+// Lunes primero; el valor es el de Date.getDay()
+const DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pesos = (n) => '$' + Number(n || 0).toLocaleString('es-AR');
+const fotoThumb = f => typeof f === 'string' ? f : (f?.thumb ?? '');
+const normalizar = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+let cfg = structuredClone(CONFIG_DEFAULT);
+let cfgGuardada = '';
+let secciones = [], platos = [];
+let confianza = new Map();     // uid → { nombre, email }
+let usuarios = null;           // usuarios_tienda (se carga al buscar)
+
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 2600);
+}
+
+// ─── Configuración ──────────────────────────────────────────────────────────
+async function cargarConfig() {
+  const snap = await getDoc(doc(db, 'config', 'retiro'));
+  if (snap.exists()) {
+    const d = snap.data();
+    cfg = { ...CONFIG_DEFAULT, ...d,
+      pagos: { ...CONFIG_DEFAULT.pagos, ...(d.pagos || {}) },
+      horario: { ...CONFIG_DEFAULT.horario, ...(d.horario || {}) } };
+  }
+  cfgGuardada = JSON.stringify(cfg);
+  if (!snap.exists()) $('estado-guardado').textContent = 'Todavía no se guardó: se usan los valores por defecto.';
+}
+
+function renderConfig() {
+  $('cfg-activo').checked = cfg.activo;
+  $('sub-activo').textContent = cfg.activo ? 'Los clientes pueden hacer pedidos.' : 'En pausa: nadie puede pedir.';
+  $('bloque-pausa').hidden = cfg.activo;
+  $('cfg-mensaje').value = cfg.mensajePausa;
+
+  $('cfg-mp').checked = cfg.pagos.mercadopago;
+  document.querySelectorAll('#cfg-alretirar button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === cfg.pagos.alRetirar));
+  $('sub-alretirar').textContent = {
+    off: 'Nadie puede pagar en el local.',
+    confianza: 'Solo los clientes de la lista de abajo.',
+    todos: 'Cualquier cliente logueado.',
+  }[cfg.pagos.alRetirar];
+
+  $('cfg-dias').innerHTML = DIAS.map(([v, t]) =>
+    `<button data-dia="${v}" aria-pressed="${cfg.horario.dias.includes(v)}">${t}</button>`).join('');
+  $('cfg-desde').value = cfg.horario.desde;
+  $('cfg-hasta').value = cfg.horario.hasta;
+  $('cfg-anticipacion').value = String(cfg.anticipacionMin);
+  $('cfg-intervalo').value = String(cfg.intervaloMin);
+  $('cfg-adelante').value = String(cfg.diasAdelante);
+  validar();
+}
+
+function errores() {
+  const e = {};
+  if (!cfg.pagos.mercadopago && cfg.pagos.alRetirar === 'off') e.pagos = true;
+  if (!cfg.horario.dias.length) e.horario = 'Elegí al menos un día.';
+  else if (!cfg.horario.desde || !cfg.horario.hasta || cfg.horario.desde >= cfg.horario.hasta) e.horario = '"Hasta" tiene que ser más tarde que "Desde".';
+  return e;
+}
+
+function validar() {
+  const e = errores();
+  $('aviso-pagos').hidden = !e.pagos;
+  $('aviso-horario').hidden = !e.horario;
+  $('aviso-horario').textContent = e.horario || '';
+
+  // Aviso útil: "solo de confianza" sin MP y con la lista vacía = nadie puede pedir
+  const sinNadie = !cfg.pagos.mercadopago && cfg.pagos.alRetirar === 'confianza' && confianza.size === 0;
+  $('aviso-confianza').hidden = !sinNadie;
+  $('aviso-confianza').textContent = sinNadie ? 'Con Mercado Pago apagado y la lista de confianza vacía, por ahora nadie puede pedir.' : '';
+
+  const cambio = JSON.stringify(cfg) !== cfgGuardada;
+  $('btn-guardar').disabled = !cambio || Object.keys(e).length > 0;
+  if (cambio) $('estado-guardado').textContent = 'Hay cambios sin guardar.';
+}
+
+function bindConfig() {
+  $('cfg-activo').onchange = (ev) => { cfg.activo = ev.target.checked; renderConfig(); };
+  $('cfg-mensaje').oninput = (ev) => { cfg.mensajePausa = ev.target.value; validar(); };
+  $('cfg-mp').onchange = (ev) => { cfg.pagos.mercadopago = ev.target.checked; renderConfig(); };
+  $('cfg-alretirar').onclick = (ev) => {
+    const b = ev.target.closest('button'); if (!b) return;
+    cfg.pagos.alRetirar = b.dataset.v; renderConfig();
+  };
+  $('cfg-dias').onclick = (ev) => {
+    const b = ev.target.closest('button'); if (!b) return;
+    const v = Number(b.dataset.dia);
+    cfg.horario.dias = cfg.horario.dias.includes(v) ? cfg.horario.dias.filter(d => d !== v) : [...cfg.horario.dias, v];
+    renderConfig();
+  };
+  $('cfg-desde').onchange = (ev) => { cfg.horario.desde = ev.target.value; validar(); };
+  $('cfg-hasta').onchange = (ev) => { cfg.horario.hasta = ev.target.value; validar(); };
+  $('cfg-anticipacion').onchange = (ev) => { cfg.anticipacionMin = Number(ev.target.value); validar(); };
+  $('cfg-intervalo').onchange = (ev) => { cfg.intervaloMin = Number(ev.target.value); validar(); };
+  $('cfg-adelante').onchange = (ev) => { cfg.diasAdelante = Number(ev.target.value); validar(); };
+
+  $('btn-guardar').onclick = async () => {
+    $('btn-guardar').disabled = true;
+    $('estado-guardado').textContent = 'Guardando…';
+    try {
+      await setDoc(doc(db, 'config', 'retiro'), { ...cfg, actualizado: serverTimestamp() });
+      cfgGuardada = JSON.stringify(cfg);
+      $('estado-guardado').textContent = 'Guardado.';
+      toast('Configuración guardada');
+    } catch (e) {
+      console.error(e);
+      $('estado-guardado').textContent = 'No se pudo guardar. Probá de nuevo.';
+    }
+    validar();
+  };
+  window.addEventListener('beforeunload', (ev) => { if (JSON.stringify(cfg) !== cfgGuardada) ev.preventDefault(); });
+}
+
+// ─── Platos ─────────────────────────────────────────────────────────────────
+async function cargarPlatos() {
+  const [s, p] = await Promise.all([getDocs(collection(db, 'carta_secciones')), getDocs(collection(db, 'carta_platos'))]);
+  secciones = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
+  platos = p.docs.map(d => ({ id: d.id, ...d.data() }))
+    .filter(x => x.activo !== false)
+    .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
+}
+
+function renderPlatos() {
+  const q = normalizar($('buscar-plato').value.trim());
+  const visibles = platos.filter(p => !q || normalizar(p.nombre).includes(q));
+  const marcados = platos.filter(p => p.paraRetirar).length;
+  $('contador-platos').textContent = `${marcados} de ${platos.length} habilitados`;
+
+  if (!visibles.length) { $('lista-platos').innerHTML = '<p class="vacio">No hay platos con ese nombre.</p>'; return; }
+
+  const grupos = [...secciones, { id: '__otros', nombre: 'Sin sección' }]
+    .map(s => ({ s, lista: visibles.filter(p => s.id === '__otros' ? !secciones.some(x => x.id === p.seccionId) : p.seccionId === s.id) }))
+    .filter(g => g.lista.length);
+
+  $('lista-platos').innerHTML = grupos.map(({ s, lista }) => `
+    <div class="sec-titulo">${esc(s.nombre)}${s.activa === false ? ' · sección oculta' : ''}</div>
+    ${lista.map(p => {
+      const thumb = fotoThumb(p.fotos?.[0]);
+      const sinPrecio = p.precio == null;
+      return `
+      <div class="plato-fila">
+        ${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : '<div class="sin-foto"></div>'}
+        <div class="txt">
+          <div class="nom">${esc(p.nombre)}</div>
+          <div class="pre">${sinPrecio ? '<span class="chip-warn" style="margin:0">Sin precio: no se muestra</span>' : pesos(p.precio)}</div>
+        </div>
+        <label class="switch"><input type="checkbox" data-plato="${p.id}" ${p.paraRetirar ? 'checked' : ''} aria-label="Habilitar ${esc(p.nombre)} para retirar"><span class="pista"></span></label>
+      </div>`;
+    }).join('')}`).join('');
+}
+
+function bindPlatos() {
+  $('buscar-plato').oninput = renderPlatos;
+  $('lista-platos').onchange = async (ev) => {
+    const input = ev.target.closest('input[data-plato]'); if (!input) return;
+    const p = platos.find(x => x.id === input.dataset.plato);
+    const valor = input.checked;
+    input.disabled = true;
+    try {
+      await updateDoc(doc(db, 'carta_platos', p.id), { paraRetirar: valor });
+      p.paraRetirar = valor;
+      toast(`${p.nombre}: ${valor ? 'disponible' : 'ya no disponible'} para retirar`);
+    } catch (e) {
+      console.error(e);
+      input.checked = !valor;
+      toast('No se pudo guardar. Probá de nuevo.');
+    }
+    input.disabled = false;
+    renderPlatos();
+  };
+}
+
+// ─── Clientes de confianza ──────────────────────────────────────────────────
+async function cargarConfianza() {
+  const snap = await getDocs(collection(db, 'retiro_confianza'));
+  confianza = new Map(snap.docs.map(d => [d.id, d.data()]));
+}
+
+const iniciales = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+
+function filaCliente(uid, c, dentro) {
+  return `
+  <div class="cliente-fila">
+    <div class="avatar" aria-hidden="true">${esc(iniciales(c.nombre || c.email))}</div>
+    <div class="txt">
+      <div class="nom">${esc(c.nombre || 'Sin nombre')}</div>
+      <div class="mail">${esc(c.email || '')}${c.dni ? ' · DNI ' + esc(c.dni) : ''}</div>
+    </div>
+    ${dentro
+      ? `<button class="btn" data-quitar="${uid}">Quitar</button>`
+      : `<button class="btn btn-dark" data-agregar="${uid}">Agregar</button>`}
+  </div>`;
+}
+
+function renderConfianza() {
+  $('lista-confianza').innerHTML = confianza.size
+    ? [...confianza].sort((a, b) => String(a[1].nombre).localeCompare(String(b[1].nombre)))
+        .map(([uid, c]) => filaCliente(uid, c, true)).join('')
+    : '<p class="vacio">Todavía no agregaste a nadie.</p>';
+  validar();
+}
+
+async function buscarClientes() {
+  const q = normalizar($('buscar-cliente').value.trim());
+  if (q.length < 2) { $('resultados-clientes').innerHTML = ''; return; }
+  if (!usuarios) {
+    $('resultados-clientes').innerHTML = '<p class="cargando">Buscando…</p>';
+    const snap = await getDocs(collection(db, 'usuarios_tienda'));
+    usuarios = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+  }
+  const res = usuarios
+    .filter(u => !confianza.has(u.uid))
+    .filter(u => [u.nombre, u.email, u.dni].some(x => normalizar(x).includes(q)))
+    .slice(0, 8);
+  $('resultados-clientes').innerHTML = res.length
+    ? res.map(u => filaCliente(u.uid, u, false)).join('')
+    : '<p class="vacio">No encontramos clientes con cuenta con ese dato.</p>';
+}
+
+function bindConfianza() {
+  let t;
+  $('buscar-cliente').oninput = () => { clearTimeout(t); t = setTimeout(() => buscarClientes().catch(console.error), 250); };
+  document.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('button[data-agregar], button[data-quitar]'); if (!b) return;
+    b.disabled = true;
+    try {
+      if (b.dataset.agregar) {
+        const u = usuarios.find(x => x.uid === b.dataset.agregar);
+        const datos = { nombre: u.nombre || '', email: u.email || '', dni: u.dni || '', desde: serverTimestamp() };
+        await setDoc(doc(db, 'retiro_confianza', u.uid), datos);
+        confianza.set(u.uid, datos);
+        toast(`${u.nombre || u.email} ahora puede pagar al retirar`);
+      } else {
+        const uid = b.dataset.quitar;
+        const c = confianza.get(uid);
+        if (!confirm(`¿Quitar a ${c?.nombre || c?.email || 'este cliente'} de la lista de confianza?`)) { b.disabled = false; return; }
+        await deleteDoc(doc(db, 'retiro_confianza', uid));
+        confianza.delete(uid);
+        toast('Quitado de la lista');
+      }
+      renderConfianza();
+      buscarClientes().catch(console.error);
+    } catch (e) {
+      console.error(e); b.disabled = false; toast('No se pudo guardar. Probá de nuevo.');
+    }
+  });
+}
+
+// ─── Inicio ─────────────────────────────────────────────────────────────────
+requireAdmin(async () => {
+  $('main').hidden = false;
+  bindConfig(); bindPlatos(); bindConfianza();
+  try {
+    await Promise.all([cargarConfig(), cargarPlatos(), cargarConfianza()]);
+  } catch (e) {
+    console.error(e);
+    toast('No se pudo cargar todo. Recargá la página.');
+  }
+  renderConfig(); renderPlatos(); renderConfianza();
+});
+</script>
+</body>
+</html>
