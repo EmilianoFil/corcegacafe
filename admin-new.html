@@ -32,6 +32,7 @@
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
     <!-- Cropper.js -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
+    <link rel="stylesheet" href="css/admin-retiro.css?v=1">
 
     <style>
         :root {
@@ -1128,6 +1129,7 @@
             <div class="nav-label">Pedí y retirá</div>
             <ul>
                 <li><a href="#retiros"><span class="icon">🕑</span> Pedidos para retirar</a></li>
+                <li><a href="#retiros-config"><span class="icon">⚙️</span> Configuración de retiros</a></li>
             </ul>
 
             <div class="nav-label">Marketing y Sistema</div>
@@ -3113,10 +3115,20 @@
         </script>
 
         <!-- QRs -->
-        <!-- Pedí y retirá (prueba): el panel es retirar-admin.html, embebido -->
-        <section id="retiros" class="section-content" style="padding:0">
-            <iframe id="retiros-frame" title="Pedidos para retirar"
-                style="width:100%; height:calc(100vh - 24px); min-height:600px; border:0; display:block; background:transparent;"></iframe>
+        <!-- Pedí y retirá (prueba): lo arma js/retiro/admin-retiro.js -->
+        <section id="retiros" class="section-content">
+            <div class="rt-cab">
+                <h3>Pedidos para retirar</h3>
+                <span class="rt-badge rt-b-prueba" id="rt-tag-modo"></span>
+                <div class="rt-sp"></div>
+                <a class="rt-link" href="https://corcegacafe.com.ar/retirar" target="_blank" rel="noopener">Ver la carta para retirar ↗</a>
+            </div>
+            <div id="rt-pedidos-app"></div>
+        </section>
+
+        <section id="retiros-config" class="section-content">
+            <div class="rt-cab"><h3>Configuración de retiros</h3></div>
+            <div id="rt-config-app"></div>
         </section>
 
         <section id="qrs" class="section-content">
@@ -3542,6 +3554,8 @@
         window.qrAdmin = qrAdmin;
         import * as usuariosAdmin from './js/usuarios/admin-usuarios.js?v=1';
         window.usuariosAdmin = usuariosAdmin;
+        import * as retiroAdmin from './js/retiro/admin-retiro.js?v=1';
+        window.retiroAdmin = retiroAdmin;
 
         let adminData = null;
         let chartInstance = null;
@@ -3657,6 +3671,9 @@
             // Detener los listeners de estadísticas de carta si navegamos a otra sección
             if (target !== 'carta-stats') _detenerStatsListeners();
 
+            // Detener el listener de pedidos para retirar
+            if (target !== 'retiros') window.retiroAdmin?.detenerPedidos();
+
             document.querySelectorAll('.section-content').forEach(s => s.classList.remove('active'));
             section.classList.add('active');
 
@@ -3695,10 +3712,8 @@
             if (target === 'reviews') window.reviewsAdmin.load();
             if (target === 'socios') loadSociosAnalytics();
             if (target === 'qrs') window.qrAdmin.loadQrsTable();
-            if (target === 'retiros') {
-                const f = document.getElementById('retiros-frame');
-                if (!f.getAttribute('src')) f.src = 'retirar-admin.html?embed=1';
-            }
+            if (target === 'retiros') window.retiroAdmin.abrirPedidos();
+            if (target === 'retiros-config') window.retiroAdmin.abrirConfig();
         }
 
         window._navigateTo = navigateTo;

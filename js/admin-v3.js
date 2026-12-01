@@ -51,6 +51,7 @@ const MADRE = {
     'tienda-arrepentimientos': 'tienda-carrito-abandonado',
     'carta-secciones': 'carta-platos',
     'tienda-clarus': 'tienda-config',
+    'retiros-config': 'retiros',
 };
 
 const GRUPOS = [
@@ -155,6 +156,7 @@ const PESTANAS = [
     [['tienda-carrito-abandonado', 'Carritos abandonados'], ['tienda-arrepentimientos', 'Arrepentimientos']],
     [['carta-platos', 'Platos'], ['carta-secciones', 'Secciones']],
     [['tienda-config', 'Configuración'], ['tienda-clarus', 'ClarusHub']],
+    [['retiros', 'Pedidos'], ['retiros-config', 'Configuración']],
 ];
 
 function armarPestanas() {
@@ -188,6 +190,7 @@ const DESTINOS = [
     ['tienda-arrepentimientos', 'Arrepentimientos', 'devoluciones'], ['carta-platos', 'Platos de la carta', 'menu'],
     ['carta-secciones', 'Secciones de la carta', 'menu'], ['carta-stats', 'Estadísticas de la carta', 'menu'],
     ['retiros', 'Pedidos para retirar', 'retiro pedí take away'],
+    ['retiros-config', 'Configuración de retiros', 'retiro horarios pagos platos confianza'],
     ['mails', 'Mails masivos', 'campañas'], ['reviews', 'Reviews de Google', 'reseñas'],
     ['qrs', 'Códigos QR', ''], ['tienda-config', 'Configuración de la tienda', 'ajustes'],
     ['tienda-clarus', 'ClarusHub', ''], ['usuarios-panel', 'Usuarios del panel', 'permisos'],

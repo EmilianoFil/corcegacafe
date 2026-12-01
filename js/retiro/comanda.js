@@ -1,5 +1,5 @@
 // Vista previa de la comanda de "Pedí y retirá" (texto monoespaciado).
-// La usan retirar.html (confirmación) y retirar-admin.html (ver comanda).
+// La usan retirar.html (confirmación) y el admin (js/retiro/admin-retiro.js, "Ver comanda").
 // Todavía NO se imprime: es cómo saldría en la comandera.
 
 const ANCHO = 32;
