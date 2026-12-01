@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Historial de sellos · Córcega Admin</title>
+<link rel="icon" href="favicon.ico" type="image/x-icon">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  /* Página oculta del admin (no está en el menú): sellos día a día de un cliente.
+     Mismo sistema visual que el admin v3: grafito + lima. */
+  :root {
+    --bg: #F8FAFC; --surface: #fff; --surface-2: #F1F5F9;
+    --ink: #0F172A; --ink-2: #334155; --muted: #64748B;
+    --line: #E2E8F0; --line-2: #CBD5E1;
+    --grafito: #1F2937;
+    --lime: #BEF264; --lime-soft: #ECFCCB; --lime-strong: #84CC16; --lime-ink: #3F6212;
+    --bar: #4D7C0F; --bar-hover: #3F6212;
+    --heat-0: #EEF2F6; --heat-1: #D9F99D; --heat-2: #A3E635; --heat-3: #65A30D; --heat-4: #3F6212;
+    --warn: #B45309; --warn-soft: #FEF3C7; --err: #B91C1C; --err-soft: #FEE2E2;
+    --radius: 16px;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 12px rgba(15, 23, 42, .04);
+    --focus: 0 0 0 3px #ECFCCB, 0 0 0 4px rgba(132, 204, 22, .55);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.45; }
+  a { color: inherit; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: none; box-shadow: var(--focus); }
+
+  .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: rgba(248, 250, 252, .9); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .logo { width: 30px; height: 30px; border-radius: 9px; background: var(--grafito); display: grid; place-items: center; }
+  .logo span { width: 10px; height: 10px; border-radius: 50%; background: var(--lime); }
+  .topbar h1 { font-size: 15px; margin: 0; font-weight: 700; }
+  .topbar .sp { flex: 1; }
+  .topbar .who { color: var(--muted); font-size: 12px; }
+  .btn-ghost { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); text-decoration: none; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .btn-ghost:hover { border-color: var(--line-2); }
+
+  main { max-width: 1120px; margin: 0 auto; padding: 24px 24px 64px; }
+
+  /* Buscador */
+  .search { position: relative; max-width: 560px; }
+  .search label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  .search input { width: 100%; padding: 12px 14px 12px 40px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface); font-size: 15px; }
+  .search .ico { position: absolute; left: 14px; top: 37px; width: 16px; height: 16px; color: var(--muted); }
+  .results { position: absolute; left: 0; right: 0; top: calc(100% + 6px); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(15, 23, 42, .12); overflow: hidden; z-index: 10; }
+  .results button { display: flex; width: 100%; justify-content: space-between; gap: 12px; padding: 10px 14px; border: none; background: none; text-align: left; cursor: pointer; }
+  .results button[aria-selected="true"], .results button:hover { background: var(--lime-soft); }
+  .results .r-dni { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .results .r-empty { padding: 12px 14px; color: var(--muted); }
+
+  .state { margin-top: 48px; text-align: center; color: var(--muted); }
+  .state strong { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
+  .state.err strong { color: var(--err); }
+
+  /* Cliente */
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; }
+  .client { margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px 32px; }
+  .client h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; }
+  .client .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .client .meta b { color: var(--ink-2); font-weight: 600; }
+  .stamps { display: flex; gap: 6px; align-items: center; }
+  .stamp { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-2); }
+  .stamp.on { background: var(--lime-strong); border-color: var(--lime-strong); }
+  .stamps-label { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
+  .tag.lime { background: var(--lime-soft); color: var(--lime-ink); }
+
+  /* Filtros */
+  .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 24px 0 12px; }
+  .seg { display: inline-flex; padding: 3px; background: var(--surface-2); border-radius: 10px; }
+  .seg button { border: none; background: none; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+  .filters .note { color: var(--muted); font-size: 12px; }
+
+  /* KPIs */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .kpi { padding: 16px; }
+  .kpi .k-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .kpi .k-value { font-size: 26px; font-weight: 700; letter-spacing: -.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .k-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .kpi.warn { border-color: #FCD34D; background: #FFFBEB; }
+  .kpi.warn .k-value { color: var(--warn); }
+
+  .section-title { font-size: 15px; font-weight: 700; margin: 0 0 2px; }
+  .section-sub { font-size: 12px; color: var(--muted); margin: 0 0 16px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .mt { margin-top: 12px; }
+  .chart-box { position: relative; height: 220px; }
+
+  /* Calendario de calor */
+  .heat-wrap { overflow-x: auto; padding-bottom: 6px; }
+  .heat { display: grid; grid-auto-flow: column; grid-template-rows: 16px repeat(7, 14px); gap: 3px; width: max-content; }
+  .heat .mlabel { font-size: 10px; color: var(--muted); white-space: nowrap; width: 14px; overflow: visible; }
+  .heat .dlabel { font-size: 10px; color: var(--muted); line-height: 14px; padding-right: 6px; }
+  .heat .cell { width: 14px; height: 14px; border-radius: 3px; background: var(--heat-0); }
+  .heat .cell.l1 { background: var(--heat-1); }
+  .heat .cell.l2 { background: var(--heat-2); }
+  .heat .cell.l3 { background: var(--heat-3); }
+  .heat .cell.l4 { background: var(--heat-4); }
+  .heat .cell.out { background: transparent; }
+  .heat .cell.flag { box-shadow: inset 0 0 0 2px var(--warn); }
+  .heat .cell:not(.out):hover { outline: 2px solid var(--grafito); outline-offset: 1px; }
+  .heat-legend { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); margin-top: 10px; }
+  .heat-legend .cell { width: 12px; height: 12px; border-radius: 3px; }
+  .heat-legend .gap { width: 14px; }
+  .heat-legend .flagbox { width: 12px; height: 12px; border-radius: 3px; background: var(--heat-2); box-shadow: inset 0 0 0 2px var(--warn); }
+
+  .tip { position: fixed; z-index: 50; pointer-events: none; background: var(--grafito); color: #fff; font-size: 12px; padding: 8px 10px; border-radius: 8px; box-shadow: 0 8px 20px rgba(15, 23, 42, .25); max-width: 260px; display: none; }
+  .tip b { display: block; margin-bottom: 2px; }
+
+  /* Tabla día a día */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--surface-2); vertical-align: top; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.day-start td { border-top: 1px solid var(--line); }
+  .day-cell { font-weight: 600; white-space: nowrap; }
+  .day-cell small { display: block; font-weight: 400; color: var(--muted); }
+  .hour { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .gap-min { font-size: 11px; color: var(--warn); font-weight: 600; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .pill.sello { background: var(--lime-soft); color: var(--lime-ink); }
+  .pill.regalo { background: var(--grafito); color: #fff; }
+  .pill.instagram { background: #FCE7F3; color: #9D174D; }
+  .pill.cumple { background: #E0E7FF; color: #3730A3; }
+  .pill.deshacer { background: var(--err-soft); color: var(--err); }
+  .pill.flag { background: var(--warn-soft); color: var(--warn); margin-left: 6px; }
+  .by { color: var(--muted); font-size: 12px; word-break: break-all; }
+  .more { margin-top: 12px; text-align: center; }
+  .foot { margin-top: 20px; font-size: 12px; color: var(--muted); line-height: 1.55; }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .loading { margin-top: 48px; text-align: center; color: var(--muted); }
+  .spinner { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--lime-strong); animation: spin .8s linear infinite; margin: 0 auto 10px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 760px) {
+    main { padding: 16px 14px 48px; }
+    .topbar { padding: 10px 14px; }
+    .topbar .who { display: none; }
+    .grid2 { grid-template-columns: 1fr; }
+    .hide-sm { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo" aria-hidden="true"><span></span></div>
+    <h1>Historial de sellos</h1>
+    <div class="sp"></div>
+    <span class="who" id="who"></span>
+    <a class="btn-ghost" href="admin.html">← Volver al admin</a>
+  </header>
+
+  <main>
+    <div class="search">
+      <label for="q">Buscá un cliente por DNI, nombre o mail</label>
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" autocomplete="off" placeholder="Ej: 30123456 o María" disabled
+             role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
+      <div class="results" id="results" role="listbox" hidden></div>
+    </div>
+
+    <div id="view">
+      <div class="loading"><div class="spinner"></div>Cargando clientes…</div>
+    </div>
+  </main>
+
+  <div class="tip" id="tip" role="tooltip"></div>
+
+<script type="module">
+import { db } from './js/firebase-config.js';
+import { requireAdmin } from './js/admin-guard.js';
+import { collection, getDocs, getDoc, doc, query, where } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+const TZ = 'America/Argentina/Buenos_Aires';
+const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+// Qué movimientos del registro (colección "logs") cuentan para este historial.
+// "mostrador" = lo que se carga cuando el cliente viene (sirve para los gráficos de día/hora).
+const TIPOS = {
+    'sumar_cafecito':                   { label: 'Sello',               cls: 'sello',     sello: 1, mostrador: true },
+    'registro_manual + cargar_cafecito': { label: 'Alta + sello',        cls: 'sello',     sello: 1, mostrador: true },
+    'invitar_cafecito':                 { label: 'Café de regalo',      cls: 'regalo',    regalo: 1, mostrador: true },
+    'marcar_instagram':                 { label: 'Sello de Instagram',  cls: 'instagram', sello: 1 },
+    'sello_cumpleanios_auto':           { label: 'Sello de cumpleaños', cls: 'cumple' },
+    'deshacer_operacion':               { label: 'Se deshizo',          cls: 'deshacer' },
+};
+
+// ── Fechas en hora de Argentina ───────────────────────────────
+const fmtParts = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' });
+const WD = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+function partes(date) {
+    const p = Object.fromEntries(fmtParts.formatToParts(date).map(x => [x.type, x.value]));
+    return { key: `${p.year}-${p.month}-${p.day}`, y: +p.year, m: +p.month, d: +p.day, h: +p.hour, min: +p.minute, wd: WD[p.weekday] };
+}
+const keyToDate = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d, 12)); };
+const addDays = (k, n) => { const dt = keyToDate(k); dt.setUTCDate(dt.getUTCDate() + n); return dt.toISOString().slice(0, 10); };
+const wdOfKey = (k) => (keyToDate(k).getUTCDay() + 6) % 7;
+const diffDays = (a, b) => Math.round((keyToDate(b) - keyToDate(a)) / 86400000);
+const fechaLarga = (k) => { const dt = keyToDate(k); return `${DIAS[wdOfKey(k)].toLowerCase()} ${dt.getUTCDate()} ${MESES[dt.getUTCMonth()]} ${dt.getUTCFullYear()}`; };
+const hhmm = (p) => `${String(p.h).padStart(2, '0')}:${String(p.min).padStart(2, '0')}`;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const hoyKey = () => partes(new Date()).key;
+function hace(k) {
+    const d = diffDays(k, hoyKey());
+    if (d <= 0) return 'hoy';
+    if (d === 1) return 'ayer';
+    if (d < 60) return `hace ${d} días`;
+    if (d < 730) return `hace ${Math.round(d / 30.4)} meses`;
+    return `hace ${Math.round(d / 365)} años`;
+}
+
+// ── Estado ────────────────────────────────────────────────────
+const $ = (id) => document.getElementById(id);
+const view = $('view'), input = $('q'), results = $('results'), tip = $('tip');
+let clientes = [];
+let actual = null;          // { dni, data, eventos }
+let rango = '365';
+let filasVisibles = 60;
+const charts = {};
+const DEMO = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('demo');
+
+// ── Datos ─────────────────────────────────────────────────────
+async function cargarClientes() {
+    if (DEMO) return demoClientes();
+    const snap = await getDocs(collection(db, 'clientes'));
+    return snap.docs.map(d => ({ dni: d.id, ...d.data() }));
+}
+
+async function cargarEventos(dni) {
+    if (DEMO) return demoEventos(dni);
+    const logs = collection(db, 'logs');
+    const pref = `DNI: ${dni} - `;
+    const [a, b, c] = await Promise.all([
+        getDocs(query(logs, where('detalles', '>=', pref), where('detalles', '<', pref + ''))),
+        getDocs(query(logs, where('detalles', '==', `IG Promo DNI: ${dni}`))),
+        getDocs(query(logs, where('detalles', '==', `Reversión manual sobre DNI ${dni}`))),
+    ]);
+    return [...a.docs, ...b.docs, ...c.docs]
+        .map(d => d.data())
+        .filter(l => TIPOS[l.accion] && l.timestamp)
+        .map(l => {
+            const fecha = l.timestamp.toDate ? l.timestamp.toDate() : new Date(l.timestamp);
+            return { fecha, p: partes(fecha), accion: l.accion, tipo: TIPOS[l.accion], usuario: l.usuario || '' };
+        })
+        .sort((x, y) => x.fecha - y.fecha);
+}
+
+// ── Buscador ──────────────────────────────────────────────────
+let sel = -1, lista = [];
+function buscar(txt) {
+    const t = norm(txt.trim());
+    if (!t) { cerrarResultados(); return; }
+    const soloNum = /^\d+$/.test(t);
+    lista = clientes.filter(c => soloNum ? String(c.dni).includes(t) : (norm(c.nombre).includes(t) || norm(c.email || c.mail).includes(t)))
+        .sort((a, b) => (b.cafes_acumulados_total || 0) - (a.cafes_acumulados_total || 0))
+        .slice(0, 8);
+    sel = lista.length ? 0 : -1;
+    pintarResultados();
+}
+function pintarResultados() {
+    results.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    results.innerHTML = lista.length
+        ? lista.map((c, i) => `<button type="button" role="option" id="opt-${i}" aria-selected="${i === sel}" data-i="${i}"><span>${esc(c.nombre || 'Sin nombre')}</span><span class="r-dni">${esc(c.dni)}</span></button>`).join('')
+        : '<div class="r-empty">No encontramos ningún cliente con eso.</div>';
+    input.setAttribute('aria-activedescendant', sel >= 0 ? `opt-${sel}` : '');
+}
+function cerrarResultados() { results.hidden = true; input.setAttribute('aria-expanded', 'false'); }
+input.addEventListener('input', () => buscar(input.value));
+input.addEventListener('keydown', (e) => {
+    if (results.hidden && e.key === 'Enter') { buscar(input.value); }
+    if (e.key === 'ArrowDown' && lista.length) { e.preventDefault(); sel = (sel + 1) % lista.length; pintarResultados(); }
+    else if (e.key === 'ArrowUp' && lista.length) { e.preventDefault(); sel = (sel - 1 + lista.length) % lista.length; pintarResultados(); }
+    else if (e.key === 'Enter' && sel >= 0 && !results.hidden) { e.preventDefault(); elegir(lista[sel].dni); }
+    else if (e.key === 'Escape') cerrarResultados();
+});
+results.addEventListener('mousedown', (e) => {
+    const b = e.target.closest('button[data-i]');
+    if (b) { e.preventDefault(); elegir(lista[+b.dataset.i].dni); }
+});
+input.addEventListener('blur', () => setTimeout(cerrarResultados, 120));
+
+async function elegir(dni, { push = true } = {}) {
+    cerrarResultados();
+    const c = clientes.find(x => String(x.dni) === String(dni));
+    input.value = c ? `${c.nombre || ''} · ${c.dni}` : dni;
+    if (push) history.replaceState(null, '', `?dni=${encodeURIComponent(dni)}${DEMO ? '&demo' : ''}`);
+    view.innerHTML = '<div class="loading"><div class="spinner"></div>Buscando sus sellos…</div>';
+    try {
+        let data = c;
+        if (!data && !DEMO) {
+            const s = await getDoc(doc(db, 'clientes', String(dni)));
+            data = s.exists() ? { dni: s.id, ...s.data() } : null;
+        }
+        if (!data) { estado('No existe un cliente con ese DNI.', 'Revisá el número o buscalo por nombre.', true); return; }
+        const eventos = await cargarEventos(String(dni));
+        actual = { dni: String(dni), data, eventos };
+        filasVisibles = 60;
+        render();
+    } catch (err) {
+        console.error(err);
+        estado('No pudimos cargar el historial.', esc(err.message || 'Error desconocido') + '. Probá recargar la página.', true);
+    }
+}
+
+function estado(titulo, texto, error = false) {
+    view.innerHTML = `<div class="state${error ? ' err' : ''}"><strong>${titulo}</strong>${texto}</div>`;
+}
+
+// ── Render ────────────────────────────────────────────────────
+function desdeKey() {
+    const hoy = hoyKey();
+    if (rango === 'all') {
+        const primero = actual.eventos[0]?.p.key;
+        const creado = actual.data.creado?.toDate ? partes(actual.data.creado.toDate()).key : null;
+        return [primero, creado].filter(Boolean).sort()[0] || addDays(hoy, -364);
+    }
+    return addDays(hoy, -(+rango - 1));
+}
+
+function render() {
+    const { dni, data, eventos } = actual;
+    const desde = desdeKey();
+    const ev = eventos.filter(e => e.p.key >= desde);
+    const mostrador = ev.filter(e => e.tipo.mostrador);
+
+    // Agrupar por día
+    const porDia = new Map();
+    ev.forEach(e => { if (!porDia.has(e.p.key)) porDia.set(e.p.key, []); porDia.get(e.p.key).push(e); });
+    const cargasDia = (k) => (porDia.get(k) || []).filter(e => e.tipo.mostrador).length;
+    const diasFlag = [...porDia.keys()].filter(k => cargasDia(k) >= 2);
+    const diasVisita = [...porDia.keys()].filter(k => cargasDia(k) > 0).sort();
+
+    const sellos = ev.reduce((s, e) => s + (e.tipo.sello || 0), 0);
+    const regalos = ev.reduce((s, e) => s + (e.tipo.regalo || 0), 0);
+    const gaps = diasVisita.slice(1).map((k, i) => diffDays(diasVisita[i], k));
+    const mediana = gaps.length ? [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)] : null;
+    const ultimo = eventos.filter(e => e.tipo.mostrador).at(-1);
+
+    const cafes = Math.min(data.cafes || 0, 8);
+    const creadoK = data.creado?.toDate ? partes(data.creado.toDate()).key : null;
+    const tags = [
+        data.cafe_disponible || cafes >= 8 ? '<span class="tag lime">Próximo café gratis</span>' : '',
+        data.sello_cumpleanios_activo ? '<span class="tag">🎂 Sello de cumple activo</span>' : '',
+        data.sigue_instagram ? '<span class="tag">Sigue en Instagram</span>' : '',
+    ].join('');
+
+    view.innerHTML = `
+      <section class="card client">
+        <div style="flex:1; min-width:220px">
+          <h2>${esc(data.nombre || 'Sin nombre')}</h2>
+          <div class="meta">DNI <b>${esc(dni)}</b>${creadoK ? ` · Se registró el <b>${fechaLarga(creadoK)}</b>` : ''}${data.email || data.mail ? ` · ${esc(data.email || data.mail)}` : ''}</div>
+          ${tags ? `<div class="tags" style="margin-top:10px">${tags}</div>` : ''}
+        </div>
+        <div>
+          <div class="stamps" aria-label="Tarjeta actual: ${cafes} de 8 sellos">${Array.from({ length: 8 }, (_, i) => `<span class="stamp${i < cafes ? ' on' : ''}"></span>`).join('')}</div>
+          <div class="stamps-label">Tarjeta actual: <b>${cafes} de 8</b> · ${data.cafes_acumulados_total || 0} cafés en total · ${data.cafecitos_invitados || 0} de regalo</div>
+        </div>
+      </section>
+
+      <div class="filters">
+        <div class="seg" role="group" aria-label="Período">
+          ${[['90', '3 meses'], ['365', '12 meses'], ['all', 'Todo']].map(([v, l]) => `<button type="button" data-r="${v}" aria-pressed="${rango === v}">${l}</button>`).join('')}
+        </div>
+        <span class="note">Desde el ${fechaLarga(desde)}</span>
+      </div>
+
+      ${eventos.length === 0 ? `
+        <div class="card state" style="margin-top:12px"><strong>No hay sellos registrados para este cliente.</strong>Puede que sus sellos sean anteriores al registro de actividad o que nunca le hayan cargado uno.</div>
+      ` : `
+      <section class="kpis">
+        <div class="card kpi"><div class="k-label">Sellos cargados</div><div class="k-value">${sellos}</div><div class="k-sub">${regalos} ${regalos === 1 ? 'café de regalo' : 'cafés de regalo'}</div></div>
+        <div class="card kpi"><div class="k-label">Días que vino</div><div class="k-value">${diasVisita.length}</div><div class="k-sub">en el período</div></div>
+        <div class="card kpi"><div class="k-label">Viene cada</div><div class="k-value">${mediana === null ? '—' : mediana === 0 ? '<1' : mediana}</div><div class="k-sub">${mediana === null ? 'faltan visitas para calcularlo' : 'días (mediana entre visitas)'}</div></div>
+        <div class="card kpi"><div class="k-label">Última visita</div><div class="k-value" style="font-size:20px">${ultimo ? hace(ultimo.p.key) : '—'}</div><div class="k-sub">${ultimo ? `${fechaLarga(ultimo.p.key)} · ${hhmm(ultimo.p)}` : 'sin visitas'}</div></div>
+        <div class="card kpi${diasFlag.length ? ' warn' : ''}"><div class="k-label">Días con 2+ cargas</div><div class="k-value">${diasFlag.length}</div><div class="k-sub">${diasFlag.length ? 'marcados en naranja abajo' : 'ninguno, todo normal'}</div></div>
+      </section>
+
+      <section class="card mt">
+        <h3 class="section-title">Día a día</h3>
+        <p class="section-sub">Cada cuadrado es un día; más oscuro, más sellos y regalos cargados ese día.</p>
+        <div class="heat-wrap" id="heat-wrap"><div class="heat" id="heat"></div></div>
+        <div class="heat-legend" aria-hidden="true">Menos <span class="cell" style="background:var(--heat-0)"></span><span class="cell" style="background:var(--heat-1)"></span><span class="cell" style="background:var(--heat-2)"></span><span class="cell" style="background:var(--heat-3)"></span><span class="cell" style="background:var(--heat-4)"></span> Más <span class="gap"></span><span class="flagbox"></span> 2 o más cargas en el día</div>
+      </section>
+
+      <div class="grid2">
+        <section class="card">
+          <h3 class="section-title">¿A qué hora viene?</h3>
+          <p class="section-sub">Sellos y regalos cargados según la hora</p>
+          <div class="chart-box"><canvas id="c-hora" role="img" aria-label="Cargas por hora del día"></canvas></div>
+        </section>
+        <section class="card">
+          <h3 class="section-title">¿Qué días viene?</h3>
+          <p class="section-sub">Sellos y regalos cargados según el día de la semana</p>
+          <div class="chart-box"><canvas id="c-dia" role="img" aria-label="Cargas por día de la semana"></canvas></div>
+        </section>
+      </div>
+
+      <section class="card mt">
+        <h3 class="section-title">Mes a mes</h3>
+        <p class="section-sub">Sellos y regalos cargados por mes</p>
+        <div class="chart-box"><canvas id="c-mes" role="img" aria-label="Cargas por mes"></canvas></div>
+      </section>
+
+      <section class="card mt">
+        <h3 class="section-title">Todos los movimientos</h3>
+        <p class="section-sub">Del más nuevo al más viejo, con la hora y quién lo cargó</p>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>Día</th><th>Hora</th><th>Movimiento</th><th class="hide-sm">Cargado por</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table></div>
+        <div class="more" id="more"></div>
+      </section>
+      `}
+
+      <p class="foot">Los datos salen del registro de actividad del admin, en hora de Argentina. Si un sello se deshizo con el botón “Deshacer” del admin nuevo, ese deshacer no queda registrado y el sello puede seguir apareciendo acá. Por eso el total puede no coincidir exacto con la tarjeta.</p>
+    `;
+
+    view.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { rango = b.dataset.r; filasVisibles = 60; render(); }));
+    if (!eventos.length) return;
+
+    pintarCalor(desde, porDia, cargasDia);
+    pintarGraficos(mostrador, desde);
+    pintarTabla(porDia, cargasDia);
+}
+
+function pintarCalor(desde, porDia, cargasDia) {
+    const hoy = hoyKey();
+    const inicio = addDays(desde, -wdOfKey(desde)); // arranca en lunes
+    const heat = $('heat');
+    let html = '<span></span>' + DIAS.map((d, i) => `<span class="dlabel">${i % 2 === 0 ? d : ''}</span>`).join('');
+    let k = inicio, mesAnterior = -1;
+    while (k <= hoy) {
+        const dt = keyToDate(k);
+        const mes = dt.getUTCMonth();
+        html += `<span class="mlabel">${mes !== mesAnterior && dt.getUTCDate() <= 7 ? MESES[mes] : ''}</span>`;
+        if (dt.getUTCDate() <= 7) mesAnterior = mes;
+        for (let i = 0; i < 7; i++) {
+            if (k < desde || k > hoy) { html += '<span class="cell out"></span>'; }
+            else {
+                const n = cargasDia(k);
+                const otros = (porDia.get(k) || []).length - n;
+                const lvl = n === 0 ? '' : ` l${Math.min(n, 4)}`;
+                html += `<span class="cell${lvl}${n >= 2 ? ' flag' : ''}${otros && !n ? ' l1' : ''}" data-k="${k}"></span>`;
+            }
+            k = addDays(k, 1);
+        }
+    }
+    heat.innerHTML = html;
+    const wrap = $('heat-wrap');
+    wrap.scrollLeft = wrap.scrollWidth;
+
+    heat.addEventListener('mousemove', (e) => {
+        const c = e.target.closest('.cell[data-k]');
+        if (!c) { tip.style.display = 'none'; return; }
+        const evs = porDia.get(c.dataset.k) || [];
+        tip.innerHTML = `<b>${fechaLarga(c.dataset.k)}</b>` + (evs.length
+            ? evs.map(x => `${hhmm(x.p)} · ${esc(x.tipo.label)}`).join('<br>')
+            : 'Sin movimientos');
+        tip.style.display = 'block';
+        const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8);
+        tip.style.left = x + 'px';
+        tip.style.top = (e.clientY + 14) + 'px';
+    });
+    heat.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+    heat.addEventListener('click', (e) => {
+        const c = e.target.closest('.cell[data-k]');
+        if (!c) return;
+        const fila = document.querySelector(`tr[data-day="${c.dataset.k}"]`);
+        if (fila) { fila.scrollIntoView({ behavior: 'smooth', block: 'center' }); fila.animate([{ background: '#ECFCCB' }, { background: 'transparent' }], { duration: 1600 }); }
+    });
+}
+
+function opcionesBarras(titulos) {
+    return {
+        responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+        plugins: {
+            legend: { display: false },
+            tooltip: {
+                backgroundColor: '#1F2937', padding: 10, displayColors: false, cornerRadius: 8,
+                titleFont: { family: 'Inter', weight: '600' }, bodyFont: { family: 'Inter' },
+                callbacks: { title: (it) => titulos ? titulos[it[0].dataIndex] : it[0].label, label: (it) => `${it.parsed.y} ${it.parsed.y === 1 ? 'carga' : 'cargas'}` },
+            },
+        },
+        scales: {
+            x: { grid: { display: false }, border: { color: '#CBD5E1' }, ticks: { color: '#64748B', font: { family: 'Inter', size: 11 }, maxRotation: 0, autoSkipPadding: 8 } },
+            y: { beginAtZero: true, grid: { color: '#EEF2F6' }, border: { display: false }, ticks: { color: '#64748B', font: { family: 'Inter', size: 11 }, precision: 0, maxTicksLimit: 5 } },
+        },
+    };
+}
+function barras(id, labels, valores, titulos) {
+    charts[id]?.destroy();
+    charts[id] = new Chart($(id), {
+        type: 'bar',
+        data: { labels, datasets: [{ data: valores, backgroundColor: '#4D7C0F', hoverBackgroundColor: '#3F6212', borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 28, categoryPercentage: .8, barPercentage: .9 }] },
+        options: opcionesBarras(titulos),
+    });
+}
+
+function pintarGraficos(mostrador, desde) {
+    // Por hora: del primer al último horario con datos (mínimo 8 a 20)
+    const horas = mostrador.map(e => e.p.h);
+    const hMin = Math.min(8, ...horas), hMax = Math.max(20, ...horas);
+    const hs = Array.from({ length: hMax - hMin + 1 }, (_, i) => hMin + i);
+    barras('c-hora', hs.map(h => `${h}h`), hs.map(h => horas.filter(x => x === h).length), hs.map(h => `De ${h}:00 a ${h}:59`));
+
+    const nombresDia = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+    barras('c-dia', DIAS, DIAS.map((_, i) => mostrador.filter(e => e.p.wd === i).length), nombresDia);
+
+    // Por mes: todos los meses del período, aunque tengan 0
+    const meses = [];
+    let [y, m] = desde.split('-').map(Number);
+    const hoy = partes(new Date());
+    while (y < hoy.y || (y === hoy.y && m <= hoy.m)) { meses.push([y, m]); m++; if (m > 12) { m = 1; y++; } }
+    const multiAnio = meses.length > 12 || meses[0][0] !== hoy.y;
+    barras('c-mes',
+        meses.map(([yy, mm]) => multiAnio ? `${MESES[mm - 1]} ${String(yy).slice(2)}` : MESES[mm - 1]),
+        meses.map(([yy, mm]) => mostrador.filter(e => e.p.y === yy && e.p.m === mm).length),
+        meses.map(([yy, mm]) => `${MESES[mm - 1]} ${yy}`));
+}
+
+function pintarTabla(porDia, cargasDia) {
+    const dias = [...porDia.keys()].sort().reverse();
+    let filas = 0, html = '';
+    for (const k of dias) {
+        if (filas >= filasVisibles) break;
+        const evs = [...porDia.get(k)].sort((a, b) => b.fecha - a.fecha);
+        const flag = cargasDia(k) >= 2;
+        evs.forEach((e, i) => {
+            const siguiente = evs[i + 1];
+            const min = siguiente && e.tipo.mostrador && siguiente.tipo.mostrador ? Math.round((e.fecha - siguiente.fecha) / 60000) : null;
+            html += `<tr${i === 0 ? ` class="day-start" data-day="${k}"` : ''}>
+              <td class="day-cell">${i === 0 ? `${fechaLarga(k)}${flag ? '<span class="pill flag">2+ en el día</span>' : ''}<small>${hace(k)}</small>` : ''}</td>
+              <td class="hour">${hhmm(e.p)}${min !== null ? `<div class="gap-min">${min < 60 ? `${min} min después del anterior` : ''}</div>` : ''}</td>
+              <td><span class="pill ${e.tipo.cls}">${esc(e.tipo.label)}</span></td>
+              <td class="by hide-sm">${esc(e.usuario)}</td>
+            </tr>`;
+            filas++;
+        });
+    }
+    $('tbody').innerHTML = html;
+    const total = [...porDia.values()].reduce((s, a) => s + a.length, 0);
+    $('more').innerHTML = filas < total ? `<button type="button" class="btn-ghost" id="btn-more">Ver más (${total - filas} restantes)</button>` : '';
+    $('btn-more')?.addEventListener('click', () => { filasVisibles += 120; pintarTabla(porDia, cargasDia); });
+}
+
+// ── Arranque ──────────────────────────────────────────────────
+async function iniciar(email) {
+    $('who').textContent = email || '';
+    try {
+        clientes = await cargarClientes();
+    } catch (err) {
+        console.error(err);
+        estado('No pudimos cargar los clientes.', 'Probá recargar la página.', true);
+        return;
+    }
+    input.disabled = false;
+    const dni = new URLSearchParams(location.search).get('dni');
+    if (dni) elegir(dni.replace(/\D/g, ''), { push: false });
+    else { estado('Buscá un cliente', 'para ver qué día y a qué hora le cargaron cada sello.'); input.focus(); }
+}
+
+if (DEMO) iniciar('modo demo');
+else {
+    // Si no hay sesión, el login vuelve a esta página después de entrar
+    sessionStorage.setItem('adminVolver', 'historial-sellos.html' + location.search);
+    requireAdmin((user) => { sessionStorage.removeItem('adminVolver'); iniciar(user.email); });
+}
+
+// ── Datos de prueba (solo en localhost con ?demo) ─────────────
+function demoClientes() {
+    return [
+        { dni: '30111222', nombre: 'María González', email: 'maria@ejemplo.com', cafes: 5, cafes_acumulados_total: 61, cafecitos_invitados: 7, sigue_instagram: true, creado: { toDate: () => new Date('2025-02-10T15:00:00-03:00') } },
+        { dni: '28999000', nombre: 'Juan Pérez', email: 'juan@ejemplo.com', cafes: 8, cafe_disponible: true, cafes_acumulados_total: 16, cafecitos_invitados: 1, creado: { toDate: () => new Date('2026-06-01T10:00:00-03:00') } },
+        { dni: '40123123', nombre: 'Lucía Fernández', email: '', cafes: 0, cafes_acumulados_total: 0, cafecitos_invitados: 0 },
+    ];
+}
+function demoEventos(dni) {
+    if (dni === '40123123') return [];
+    let seed = Number(dni) % 997;
+    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const out = [], ahora = Date.now();
+    let cont = 0;
+    for (let d = 600; d >= 0; d--) {
+        const fecha = new Date(ahora - d * 86400000);
+        const wd = (fecha.getDay() + 6) % 7;
+        const prob = wd === 0 ? 0 : (wd >= 5 ? 0.45 : 0.25);
+        if (rnd() < prob) {
+            const h = rnd() < 0.6 ? 8 + Math.floor(rnd() * 3) : 15 + Math.floor(rnd() * 4);
+            fecha.setHours(h, Math.floor(rnd() * 60), 0, 0);
+            cont++;
+            const accion = cont % 9 === 0 ? 'invitar_cafecito' : 'sumar_cafecito';
+            out.push({ fecha: new Date(fecha), accion, usuario: rnd() < 0.5 ? 'caja@corcegacafe.com.ar' : 'emi@ejemplo.com' });
+            if (rnd() < 0.04) out.push({ fecha: new Date(fecha.getTime() + 4 * 60000), accion: 'sumar_cafecito', usuario: 'caja@corcegacafe.com.ar' });
+            if (rnd() < 0.01) out.push({ fecha: new Date(fecha.getTime() + 60000), accion: 'marcar_instagram', usuario: 'caja@corcegacafe.com.ar' });
+        }
+    }
+    out.push({ fecha: new Date(ahora - 200 * 86400000), accion: 'sello_cumpleanios_auto', usuario: 'Cron_Cumpleaños' });
+    return out.map(e => ({ ...e, p: partes(e.fecha), tipo: TIPOS[e.accion] })).sort((a, b) => a.fecha - b.fecha);
+}
+</script>
+</body>
+</html>

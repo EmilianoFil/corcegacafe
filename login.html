@@ -154,7 +154,10 @@
         localStorage.setItem("admin", "true");
         localStorage.setItem("usuario", usuario);
         sessionStorage.setItem("logueado", "true");
-        window.location.href = "admin.html";
+        // Si llegó al login desde otra página del admin (ej. historial-sellos.html), volver ahí
+        const volver = sessionStorage.getItem("adminVolver") || "";
+        sessionStorage.removeItem("adminVolver");
+        window.location.href = /^[a-z0-9-]+\.html(\?[\w=&%.-]*)?$/i.test(volver) ? volver : "admin.html";
     }
 
     document.getElementById("loginForm").addEventListener("submit", async function(e) {

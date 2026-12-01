@@ -22,6 +22,7 @@ const EXCLUIR = [
     'functions', 'print-service', 'scripts', 'hosting-share', '.github',
     'firebase.json', 'firestore.rules', 'firestore.indexes.json', 'storage.rules',
     '.firebaserc', '.nojekyll', '.gitignore', 'CNAME', 'README.md', 'CONTEXTO_SESSION.md',
+    'historial-sellos.html', // página del admin: solo en admin.corcegacafe.com.ar
 ];
 const EXCLUIR_RX = [/\.tar\.gz$/, /\.md$/, /(^|\/)\.DS_Store$/, /^\.firebase\//, /package(-lock)?\.json$/];
 
