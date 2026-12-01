@@ -1125,6 +1125,11 @@
                 <li><a href="#carta-stats"><span class="icon">📊</span> Estadísticas</a></li>
             </ul>
 
+            <div class="nav-label">Pedí y retirá</div>
+            <ul>
+                <li><a href="#retiros"><span class="icon">🛍️</span> Pedidos para retirar</a></li>
+            </ul>
+
             <div class="nav-label">Marketing y Sistema</div>
             <ul>
                 <li><a href="#mails"><span class="icon">📧</span> Mails Masivos</a></li>
@@ -3108,6 +3113,12 @@
         </script>
 
         <!-- QRs -->
+        <!-- Pedí y retirá (prueba): el panel es retirar-admin.html, embebido -->
+        <section id="retiros" class="section-content" style="padding:0">
+            <iframe id="retiros-frame" title="Pedidos para retirar"
+                style="width:100%; height:calc(100vh - 24px); min-height:600px; border:0; display:block; background:transparent;"></iframe>
+        </section>
+
         <section id="qrs" class="section-content">
             <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 25px; border-bottom: 1px solid var(--border); padding-bottom: 15px;">
                 <h3 style="margin:0; font-size: 1.5rem;">Códigos QR 🔳</h3>
@@ -3684,6 +3695,10 @@
             if (target === 'reviews') window.reviewsAdmin.load();
             if (target === 'socios') loadSociosAnalytics();
             if (target === 'qrs') window.qrAdmin.loadQrsTable();
+            if (target === 'retiros') {
+                const f = document.getElementById('retiros-frame');
+                if (!f.getAttribute('src')) f.src = 'retirar-admin.html?embed=1';
+            }
         }
 
         window._navigateTo = navigateTo;

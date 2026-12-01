@@ -3619,3 +3619,12 @@ exports.onCartaProbadoEscrito = _crearListenerCartaSocial("carta_probados", "✅
 
 // Cafés servidos, para los indicadores de ClarusHub (solo lectura, IAM)
 exports.getCoffeeEvents = require("./coffee-events").getCoffeeEvents;
+
+// Pedí y retirá: pedidos para pasar a retirar (ver functions/retiro.js)
+Object.assign(exports, require("./retiro")({
+  db,
+  sendZeptoMail,
+  zeptoToken: zeptoFunctions.zeptoToken,
+  TELEGRAM_BOT_TOKEN,
+  notificarTelegram: _notificarTelegram,
+}));

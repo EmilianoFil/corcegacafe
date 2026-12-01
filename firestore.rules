@@ -174,6 +174,12 @@ service cloud.firestore {
     match /retiro_confianza/{uid} {
       allow get: if isSignedIn() && request.auth.uid == uid;
     }
+    // Pedidos para retirar: se CREAN solo desde la función crearPedidoRetiro
+    // (valida precios, horario y pago). El cliente solo lee los suyos; el admin
+    // lee y cambia estados (regla general de abajo).
+    match /pedidos_retiro/{id} {
+      allow read: if isSignedIn() && resource.data.cliente.uid == request.auth.uid;
+    }
 
     // QRs: redirectores propios. Lectura pública (la necesita la página de
     // redirección), solo admin crea/edita/borra.

@@ -223,6 +223,21 @@
     }
     .nota-prueba { font-size: .78rem; color: var(--muted); text-align: center; margin-bottom: 16px; line-height: 1.5; }
 
+    /* ── Mis pedidos ── */
+    .mi-pedido { border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 10px; }
+    .mi-pedido .cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .mi-pedido .num { font-weight: 800; color: var(--dark); }
+    .mi-pedido .cuando { font-size: .84rem; color: #444; margin-bottom: 6px; }
+    .mi-pedido .det { font-size: .82rem; color: var(--muted); line-height: 1.45; }
+    .mi-pedido .pie { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 8px; }
+    .mi-pedido .tot { font-weight: 800; }
+    .btn-repetir { border: 1px solid var(--dark); background: var(--white); color: var(--dark); border-radius: 20px; padding: 7px 14px; font-weight: 700; font-size: .8rem; }
+    .estado-badge { font-size: .72rem; font-weight: 800; padding: 3px 9px; border-radius: 20px; white-space: nowrap; }
+    .e-recibido { background: #e8eef7; color: #1a4b8c; }
+    .e-listo { background: var(--ok-bg); color: var(--ok); }
+    .e-retirado { background: #eee; color: #555; }
+    .e-cancelado, .e-no_vino { background: #fde8e6; color: #b3261e; }
+
     .toast {
         position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 60;
         background: var(--dark); color: var(--white); padding: 10px 16px; border-radius: 12px; font-size: .84rem;
@@ -238,7 +253,8 @@
             <div class="logo">CÓRCEGA</div>
             <div class="sub">Pedí y pasá a retirar</div>
         </div>
-        <span class="badge-prueba">Prueba</span>
+        <span class="badge-prueba" id="badge-prueba">Prueba</span>
+        <button class="btn-usuario" id="btn-mis-pedidos" hidden>Mis pedidos</button>
         <button class="btn-usuario" id="btn-usuario" hidden></button>
     </div>
 </header>
@@ -279,6 +295,13 @@
                 <p class="pie-login">¿Ya tenés cuenta? <button class="link" id="ir-login">Iniciá sesión</button></p>
             </div>
         </div>
+    </section>
+
+    <!-- Todavía no abierto al público (solo admins) -->
+    <section class="estado" id="vista-proximamente" hidden>
+        <div class="icono" aria-hidden="true">☕</div>
+        <h2>Muy pronto</h2>
+        <p>Estamos preparando los pedidos para retirar. ¡Prontito vas a poder pedir desde acá!</p>
     </section>
 
     <!-- Pedidos pausados -->
@@ -352,27 +375,45 @@
         <div class="ok-icono" aria-hidden="true">✓</div>
         <h2 class="centro" id="titulo-ok">¡Pedido recibido!</h2>
         <p class="resumen-ok centro" id="resumen-ok"></p>
-        <p class="nota-prueba">Esto es una <strong>prueba</strong>: el pedido no se guardó ni se imprimió.<br>Así se vería la comanda en el local:</p>
+        <p class="nota-prueba" id="nota-prueba"></p>
         <pre class="comanda" id="comanda"></pre>
         <button class="btn-primario" id="btn-nuevo">Listo</button>
+    </div>
+</div>
+
+<!-- Hoja: mis pedidos -->
+<div class="hoja-fondo" id="hoja-mis-pedidos" hidden>
+    <div class="hoja" role="dialog" aria-modal="true" aria-labelledby="titulo-mis-pedidos">
+        <div class="hoja-asa" aria-hidden="true"></div>
+        <button class="btn-cerrar-hoja" data-cerrar-mis aria-label="Cerrar">×</button>
+        <h2 id="titulo-mis-pedidos">Mis pedidos</h2>
+        <div id="lista-mis-pedidos" style="margin-top:14px"></div>
     </div>
 </div>
 
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script type="module">
-import { db, auth } from './js/firebase-config.js';
+import { app, db, auth } from './js/firebase-config.js';
 import {
     onAuthStateChanged, signInWithPopup, signInWithEmailAndPassword,
     createUserWithEmailAndPassword, signOut, GoogleAuthProvider
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import {
-    collection, getDocs, getDoc, setDoc, doc, query, where, serverTimestamp
+    collection, getDocs, getDoc, setDoc, doc, query, where, serverTimestamp, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
+import { textoComanda, etiquetaDia } from './js/retiro/comanda.js';
+
+const crearPedidoRetiro = httpsCallable(getFunctions(app, 'us-central1'), 'crearPedidoRetiro');
+// Mismos emails maestros que js/admin-guard.js
+const ADMIN_EMAILS = ['emilianofilgueira@gmail.com', 'lemacafesrl@gmail.com'];
 
 // ─── Configuración por defecto (si config/retiro todavía no existe) ─────────
 const CONFIG_DEFAULT = {
     activo: true,
+    modo: 'simulacion',                                        // 'simulacion' | 'real' (guarda el pedido de verdad)
+    acceso: 'admins',                                          // 'admins' | 'todos' (clientes logueados)
     mensajePausa: 'Por ahora no estamos tomando pedidos para retirar. ¡Volvé a intentar más tarde!',
     pagos: { mercadopago: true, alRetirar: 'confianza' },   // alRetirar: 'off' | 'confianza' | 'todos'
     horario: { dias: [1, 2, 3, 4, 5, 6], desde: '09:00', hasta: '19:00' },
@@ -389,6 +430,11 @@ let config = CONFIG_DEFAULT;
 let usuario = null;          // Firebase user
 let perfil = {};             // usuarios_tienda/{uid}
 let deConfianza = false;     // retiro_confianza/{uid} existe
+let esAdmin = false;
+let clavePedido = null;      // idempotencia: un mismo checkout no crea dos pedidos
+let enviando = false;
+let misPedidos = [];
+let desuscribirMisPedidos = null;
 let secciones = [];
 let platos = [];             // solo los habilitados para retirar
 const carrito = new Map();   // platoId → cantidad
@@ -403,7 +449,7 @@ const pesos = (n) => '$' + Number(n || 0).toLocaleString('es-AR');
 const fotoThumb = f => typeof f === 'string' ? f : (f?.thumb ?? '');
 
 function mostrarVista(id) {
-    ['estado-cargando', 'vista-login', 'vista-pausa', 'vista-error', 'vista-carta'].forEach(v => { $(v).hidden = v !== id; });
+    ['estado-cargando', 'vista-login', 'vista-proximamente', 'vista-pausa', 'vista-error', 'vista-carta'].forEach(v => { $(v).hidden = v !== id; });
     actualizarBarra();
 }
 
@@ -440,13 +486,18 @@ async function cargarCarta() {
 }
 
 async function cargarUsuario(user) {
-    const [perfilSnap, confianzaSnap] = await Promise.allSettled([
+    const [perfilSnap, confianzaSnap, adminsSnap, adminSnap] = await Promise.allSettled([
         getDoc(doc(db, 'usuarios_tienda', user.uid)),
         getDoc(doc(db, 'retiro_confianza', user.uid)),
+        getDoc(doc(db, 'admins', user.uid)),
+        getDoc(doc(db, 'admin', user.uid)),
     ]);
-    perfil = perfilSnap.status === 'fulfilled' && perfilSnap.value.exists() ? perfilSnap.value.data() : {};
-    // Si la regla todavía no permite leerlo, se toma como "no es de confianza"
-    deConfianza = confianzaSnap.status === 'fulfilled' && confianzaSnap.value.exists();
+    const existe = (r) => r.status === 'fulfilled' && r.value.exists();
+    perfil = existe(perfilSnap) ? perfilSnap.value.data() : {};
+    // Si la regla no permite leerlo, se toma como "no es de confianza"
+    deConfianza = existe(confianzaSnap);
+    // Mismo criterio que admin-guard.js (el servidor lo vuelve a chequear)
+    esAdmin = ADMIN_EMAILS.includes(user.email) || existe(adminsSnap) || existe(adminSnap);
 }
 
 // ─── Render carta ───────────────────────────────────────────────────────────
@@ -636,6 +687,7 @@ function renderItemsPedido() {
 }
 
 function abrirPedido() {
+    clavePedido = clavePedido || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
     renderItemsPedido();
     renderHorarios();
     renderPagos();
@@ -645,77 +697,132 @@ function abrirPedido() {
 }
 
 function validarPedido() {
-    const listo = carrito.size && diaElegido && horaElegida && pagoElegido;
+    const listo = carrito.size && diaElegido && horaElegida && pagoElegido && !enviando;
     $('btn-confirmar').disabled = !listo;
-    $('btn-confirmar').textContent = !pagoElegido ? 'Confirmar pedido'
+    $('btn-confirmar').textContent = enviando ? 'Enviando pedido…'
+        : !pagoElegido ? 'Confirmar pedido'
         : pagoElegido === 'mercadopago' ? `Pagar ${pesos(totalCarrito())} con Mercado Pago`
         : 'Confirmar pedido';
 }
 
-function confirmarPedido() {
+async function confirmarPedido() {
     if (!horaElegida) { $('pedido-error').textContent = 'Elegí a qué hora pasás.'; return; }
-    const tel = perfil.whatsapp || $('pedido-tel').value.trim();
-    const items = [...carrito].map(([id, cant]) => {
-        const p = platos.find(x => x.id === id);
-        return { id, nombre: p.nombre, cantidad: cant, precio: p.precio };
-    });
-    // Pedido como se guardaría en "ordenes" (en la prueba solo se muestra)
-    const pedido = {
-        tipo: 'retiro',
-        cliente: { uid: usuario.uid, nombre: perfil.nombre || usuario.displayName || '', email: usuario.email, whatsapp: tel, dni: perfil.dni || null },
-        items,
+    if (enviando) return;
+    const tel = (perfil.whatsapp || $('pedido-tel').value.trim()).replace(/\D/g, '');
+    const nota = $('pedido-nota').value.trim();
+    const real = config.modo === 'real';
+
+    let pedido = {
+        cliente: { nombre: perfil.nombre || usuario.displayName || '', whatsapp: tel },
+        items: [...carrito].map(([id, qty]) => {
+            const p = platos.find(x => x.id === id);
+            return { platoId: id, nombre: p.nombre, qty, precio: p.precio };
+        }),
         total: totalCarrito(),
         retiro: { fecha: diaElegido, hora: horaElegida },
         metodoPago: pagoElegido,
-        nota: $('pedido-nota').value.trim(),
+        pagoSimulado: pagoElegido === 'mercadopago',
+        nota,
     };
-    console.info('[retirar] Pedido simulado:', pedido);
 
-    const dia = diasDisponibles().find(d => d.iso === diaElegido);
-    $('resumen-ok').innerHTML = `Te esperamos <strong>${esc(dia?.etiqueta.toLowerCase() || '')} a las ${horaElegida}</strong>.<br>` +
-        (pagoElegido === 'alRetirar' ? `Pagás <strong>${pesos(pedido.total)}</strong> al retirar.` : 'Ya está pago con Mercado Pago.') +
+    if (real) {
+        enviando = true; validarPedido(); $('pedido-error').textContent = '';
+        try {
+            const { data } = await crearPedidoRetiro({
+                clave: clavePedido,
+                items: pedido.items.map(i => ({ platoId: i.platoId, qty: i.qty })),
+                fecha: diaElegido, hora: horaElegida, metodoPago: pagoElegido, nota, whatsapp: tel,
+            });
+            // Lo que vale es lo que guardó el servidor (precios y nombres actuales)
+            pedido = { ...pedido, numero: data.numero, items: data.items, total: data.total, cliente: data.cliente };
+        } catch (e) {
+            console.error(e);
+            $('pedido-error').textContent = e?.message && e.code !== 'functions/internal'
+                ? e.message : 'No pudimos enviar el pedido. Probá de nuevo.';
+            return;
+        } finally {
+            enviando = false; validarPedido();
+        }
+    } else {
+        console.info('[retirar] Pedido simulado:', pedido);
+    }
+
+    const etiqueta = etiquetaDia(diaElegido);
+    $('titulo-ok').textContent = real ? `¡Pedido ${pedido.numero} recibido!` : '¡Pedido recibido!';
+    $('resumen-ok').innerHTML = `Te esperamos <strong>${esc(etiqueta.toLowerCase())} a las ${horaElegida}</strong>.<br>` +
+        (pagoElegido === 'alRetirar' ? `Pagás <strong>${pesos(pedido.total)}</strong> al retirar.`
+            : real ? 'Pago con Mercado Pago <strong>simulado</strong> (prueba).' : 'Ya está pago con Mercado Pago.') +
         (config.avisoDemora ? `<br><span style="font-size:.8rem;color:var(--muted)">${esc(config.avisoDemora)}</span>` : '');
-    $('comanda').textContent = textoComanda(pedido, dia?.etiqueta || diaElegido);
+    $('nota-prueba').innerHTML = real
+        ? 'Te mandamos un mail con el detalle. Podés seguirlo en <strong>Mis pedidos</strong>.<br>Por ahora no se imprime en el local. Así saldría la comanda:'
+        : 'Esto es una <strong>simulación</strong>: el pedido no se guardó ni se imprimió.<br>Así se vería la comanda en el local:';
+    $('comanda').textContent = textoComanda(pedido, etiqueta);
+    if (real) clavePedido = null;   // el próximo pedido es otro
     cerrarHoja('hoja-pedido');
     abrirHoja('hoja-ok');
 }
 
-function textoComanda(p, etiquetaDia) {
-    const ancho = 32;
-    const linea = '-'.repeat(ancho);
-    const centrar = (t) => ' '.repeat(Math.max(0, Math.floor((ancho - t.length) / 2))) + t;
-    const fila = (izq, der) => izq + ' '.repeat(Math.max(1, ancho - izq.length - der.length)) + der;
-    // Nombre completo partido en renglones (cocina tiene que leerlo entero); el precio va en el último
-    const filaItem = (texto, precio) => {
-        const lineas = [];
-        let actual = '';
-        for (const palabra of texto.split(' ')) {
-            const prueba = actual ? `${actual} ${palabra}` : palabra;
-            if (prueba.length > ancho && actual) { lineas.push(actual); actual = '    ' + palabra; }
-            else actual = prueba;
-        }
-        if (actual.length + precio.length + 1 > ancho) { lineas.push(actual); actual = ''; }
-        lineas.push(fila(actual, precio));
-        return lineas.join('\n');
-    };
-    const partes = [
-        centrar('CORCEGA CAFE'),
-        centrar('** PARA RETIRAR **'),
-        linea,
-        `RETIRA: ${etiquetaDia.toUpperCase()} ${p.retiro.hora}`,
-        `Cliente: ${p.cliente.nombre}`,
-        p.cliente.whatsapp ? `WhatsApp: ${p.cliente.whatsapp}` : null,
-        linea,
-        ...p.items.map(i => filaItem(`${i.cantidad} x ${i.nombre}`, pesos(i.precio * i.cantidad))),
-        linea,
-        fila('TOTAL', pesos(p.total)),
-        p.metodoPago === 'alRetirar' ? centrar('>> COBRAR AL RETIRAR <<') : centrar('PAGADO - MERCADO PAGO'),
-        p.nota ? linea : null,
-        p.nota ? `Nota: ${p.nota}` : null,
-        linea,
-        centrar('#0000 (prueba)'),
-    ];
-    return partes.filter(x => x !== null).join('\n');
+// ─── Mis pedidos ────────────────────────────────────────────────────────────
+const ESTADOS = {
+    recibido: 'Recibido', listo: '¡Listo para retirar!', retirado: 'Retirado', cancelado: 'Cancelado', no_vino: 'No retirado',
+};
+
+function escucharMisPedidos() {
+    desuscribirMisPedidos?.();
+    if (!usuario) return;
+    // Sin orderBy para no necesitar índice compuesto: se ordena acá
+    desuscribirMisPedidos = onSnapshot(
+        query(collection(db, 'pedidos_retiro'), where('cliente.uid', '==', usuario.uid)),
+        (snap) => {
+            const antes = new Map(misPedidos.map(p => [p.id, p.estado]));
+            misPedidos = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                .sort((a, b) => (b.numeroInt || 0) - (a.numeroInt || 0));
+            // Aviso en vivo cuando el local lo marca como listo
+            misPedidos.forEach(p => {
+                if (antes.has(p.id) && antes.get(p.id) !== 'listo' && p.estado === 'listo') toast(`¡Tu pedido ${p.numero} está listo! 🎉`);
+            });
+            $('btn-mis-pedidos').hidden = !misPedidos.length;
+            if (!$('hoja-mis-pedidos').hidden) renderMisPedidos();
+        },
+        (err) => console.warn('Mis pedidos:', err.message)
+    );
+}
+
+function renderMisPedidos() {
+    if (!misPedidos.length) {
+        $('lista-mis-pedidos').innerHTML = '<p class="sin-horarios">Todavía no hiciste pedidos para retirar.</p>';
+        return;
+    }
+    $('lista-mis-pedidos').innerHTML = misPedidos.map(p => `
+        <article class="mi-pedido">
+            <div class="cab">
+                <span class="num">${esc(p.numero)}</span>
+                <span class="estado-badge e-${esc(p.estado)}">${esc(ESTADOS[p.estado] || p.estado)}</span>
+            </div>
+            <div class="cuando">Retiro ${esc(etiquetaDia(p.retiro?.fecha).toLowerCase())} a las ${esc(p.retiro?.hora)}</div>
+            <div class="det">${(p.items || []).map(i => `${i.qty}× ${esc(i.nombre)}`).join('<br>')}</div>
+            <div class="pie">
+                <span class="tot">${pesos(p.total)} <span class="det">· ${p.metodoPago === 'alRetirar' ? 'pago al retirar' : 'Mercado Pago'}</span></span>
+                <button class="btn-repetir" data-repetir="${esc(p.id)}">Repetir</button>
+            </div>
+        </article>`).join('');
+}
+
+function repetirPedido(id) {
+    const p = misPedidos.find(x => x.id === id);
+    if (!p) return;
+    const faltan = [];
+    carrito.clear();
+    (p.items || []).forEach(i => {
+        if (platos.some(x => x.id === i.platoId)) carrito.set(i.platoId, Math.min(20, i.qty));
+        else faltan.push(i.nombre);
+    });
+    platos.forEach(x => refrescarPlato(x.id));
+    actualizarBarra();
+    cerrarHoja('hoja-mis-pedidos');
+    if (!carrito.size) { toast('Ninguno de esos productos está disponible hoy.'); return; }
+    if (faltan.length) toast(`No está disponible: ${faltan.join(', ')}`);
+    abrirPedido();
 }
 
 function abrirHoja(id) { $(id).hidden = false; document.body.style.overflow = 'hidden'; }
@@ -731,10 +838,17 @@ document.addEventListener('click', (e) => {
     if (t.dataset.dia)   { diaElegido = t.dataset.dia; horaElegida = null; renderHorarios(); return validarPedido(); }
     if (t.dataset.hora)  { horaElegida = t.dataset.hora; renderHorarios(); $('pedido-error').textContent = ''; return validarPedido(); }
     if (t.dataset.pago)  { pagoElegido = t.dataset.pago; renderPagos(); return validarPedido(); }
+    if (t.dataset.repetir) return repetirPedido(t.dataset.repetir);
     if (t.hasAttribute('data-cerrar')) return cerrarHoja('hoja-pedido');
+    if (t.hasAttribute('data-cerrar-mis')) return cerrarHoja('hoja-mis-pedidos');
 });
-$('hoja-pedido').addEventListener('click', (e) => { if (e.target.id === 'hoja-pedido') cerrarHoja('hoja-pedido'); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('hoja-pedido').hidden) cerrarHoja('hoja-pedido'); });
+['hoja-pedido', 'hoja-mis-pedidos'].forEach(id =>
+    $(id).addEventListener('click', (e) => { if (e.target.id === id) cerrarHoja(id); }));
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    ['hoja-pedido', 'hoja-mis-pedidos'].forEach(id => { if (!$(id).hidden) cerrarHoja(id); });
+});
+$('btn-mis-pedidos').onclick = () => { renderMisPedidos(); abrirHoja('hoja-mis-pedidos'); };
 $('btn-ver-pedido').onclick = abrirPedido;
 $('btn-confirmar').onclick = confirmarPedido;
 $('btn-nuevo').onclick = () => {
@@ -805,7 +919,11 @@ async function iniciar() {
     onAuthStateChanged(auth, async (user) => {
         usuario = user;
         $('btn-usuario').hidden = !user;
-        if (!user) { carrito.clear(); return mostrarVista('vista-login'); }
+        $('btn-mis-pedidos').hidden = true;
+        if (!user) {
+            desuscribirMisPedidos?.(); desuscribirMisPedidos = null; misPedidos = [];
+            carrito.clear(); return mostrarVista('vista-login');
+        }
 
         mostrarVista('estado-cargando');
         try {
@@ -815,6 +933,12 @@ async function iniciar() {
             console.error(e); return mostrarVista('vista-error');
         }
         $('btn-usuario').textContent = (perfil.nombre || user.displayName || user.email || '').split(' ')[0] || 'Mi cuenta';
+
+        // Mientras no esté abierto al público, solo entran los admins
+        if (config.acceso !== 'todos' && !esAdmin) return mostrarVista('vista-proximamente');
+        $('badge-prueba').textContent = config.modo === 'real' ? 'Prueba real' : 'Simulación';
+        $('badge-prueba').hidden = config.acceso === 'todos' && config.modo === 'real';
+        escucharMisPedidos();
 
         if (!config.activo) {
             $('texto-pausa').textContent = config.mensajePausa || CONFIG_DEFAULT.mensajePausa;

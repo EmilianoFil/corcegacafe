@@ -108,6 +108,56 @@
   .vacio { color: var(--muted); font-size: 13px; padding: 12px 0; }
   .cargando { color: var(--muted); font-size: 13px; padding: 12px 0; }
 
+  /* Pestañas */
+  .topbar { position: relative; }   /* lo que queda fijo arriba son las pestañas */
+  .pestanas { display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--surface); position: sticky; top: 0; z-index: 19; }
+  .pestanas button { border: none; background: none; padding: 12px 14px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .pestanas button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--lime-strong); }
+  .tab-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+
+  /* Pedidos */
+  .pedidos-cab { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .pedidos-cab .sp { flex: 1; }
+  .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); font-weight: 500; }
+  .resumen-dia { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .resumen-dia .dato { background: var(--surface-2); border-radius: 10px; padding: 8px 12px; font-size: 12.5px; color: var(--muted); }
+  .resumen-dia .dato strong { display: block; font-size: 18px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .franja { padding: 0; overflow: hidden; }
+  .franja-cab { display: flex; align-items: baseline; gap: 10px; padding: 14px 20px 10px; flex-wrap: wrap; }
+  .franja-cab .hora { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .franja-cab .cnt { color: var(--muted); font-weight: 600; }
+  .franja-cab.pasada .hora { color: var(--muted); }
+  .preparar { margin: 0 20px 12px; padding: 10px 12px; background: var(--lime-soft); color: var(--lime-ink); border-radius: 10px; font-size: 13px; line-height: 1.5; }
+  .preparar strong { font-weight: 800; }
+  .pedido { border-top: 1px solid var(--line); padding: 14px 20px; display: grid; gap: 6px; }
+  .pedido.cerrado { opacity: .6; }
+  .pedido.nuevo { animation: destacar 2.4s ease-out; }
+  @keyframes destacar { from { background: var(--lime-soft); } to { background: transparent; } }
+  @media (prefers-reduced-motion: reduce) { .pedido.nuevo { animation: none; } }
+  .p-cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .p-num { font-weight: 800; font-size: 15px; }
+  .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 20px; white-space: nowrap; }
+  .b-recibido { background: #DBEAFE; color: #1E40AF; }
+  .b-listo { background: var(--lime-soft); color: var(--lime-ink); }
+  .b-retirado { background: var(--surface-2); color: var(--ink-2); }
+  .b-cancelado, .b-no_vino { background: var(--err-soft); color: var(--err); }
+  .b-prueba { background: var(--warn-soft); color: var(--warn); }
+  .p-cliente { color: var(--ink-2); font-size: 13px; }
+  .p-cliente a { color: #15803D; font-weight: 600; text-decoration: none; }
+  .p-items { margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
+  .p-items li { padding: 1px 0; }
+  .p-nota { font-size: 13px; background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 6px 10px; }
+  .p-pago { font-size: 13px; font-weight: 700; }
+  .p-pago.cobrar { color: var(--warn); }
+  .p-pago.pagado { color: var(--lime-ink); }
+  .p-acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .btn-lima { background: var(--lime); border-color: var(--lime-strong); color: var(--ink); }
+  .btn-peligro { color: var(--err); }
+  .comanda { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; background: #fffef9; border: 1px dashed var(--line-2); border-radius: 6px; padding: 12px; white-space: pre-wrap; margin: 0; }
+  dialog { border: none; border-radius: var(--radius); padding: 20px; max-width: min(380px, calc(100% - 32px)); box-shadow: 0 20px 50px rgba(15,23,42,.25); }
+  dialog::backdrop { background: rgba(15, 23, 42, .45); }
+  body.embed .topbar .logo, body.embed .topbar h1 { display: none; }
+
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--grafito); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 13px; z-index: 50; box-shadow: 0 6px 18px rgba(0,0,0,.2); max-width: calc(100% - 32px); }
 
   @media (max-width: 560px) {
@@ -124,12 +174,64 @@
 <header class="topbar">
   <div class="logo" aria-hidden="true"><span></span></div>
   <h1>Pedidos para retirar</h1>
-  <span class="tag-prueba">Prueba</span>
+  <span class="tag-prueba" id="tag-modo">Prueba</span>
   <div class="sp"></div>
   <a class="btn" id="link-carta" href="retirar.html" target="_blank" rel="noopener">↗ <span>Ver la carta para retirar</span></a>
 </header>
+<nav class="pestanas" role="tablist" aria-label="Secciones">
+  <button role="tab" data-tab="pedidos" aria-selected="true">Pedidos</button>
+  <button role="tab" data-tab="config" aria-selected="false">Configuración</button>
+</nav>
 
 <main id="main" hidden>
+
+  <!-- ═══ Pestaña PEDIDOS ═══ -->
+  <div class="tab-panel" id="tab-pedidos">
+    <section class="card">
+      <div class="pedidos-cab">
+        <div class="segmentos" id="sel-dia" role="group" aria-label="Día">
+          <button data-dia="-1">Ayer</button>
+          <button data-dia="0">Hoy</button>
+          <button data-dia="1">Mañana</button>
+        </div>
+        <input class="input" type="date" id="fecha-pedidos" aria-label="Elegir fecha" style="width:auto">
+        <div class="sp"></div>
+        <label class="chk"><input type="checkbox" id="ver-cerrados" checked> Ver retirados y cancelados</label>
+      </div>
+      <div class="resumen-dia" id="resumen-dia"></div>
+    </section>
+    <div id="franjas"><p class="cargando">Cargando pedidos…</p></div>
+  </div>
+
+  <!-- ═══ Pestaña CONFIGURACIÓN ═══ -->
+  <div class="tab-panel" id="tab-config" hidden>
+
+  <!-- 0. Modo y acceso -->
+  <section class="card">
+    <h2>Modo de prueba</h2>
+    <p class="desc">Mientras lo prueban: elegí si los pedidos se guardan de verdad y quién puede entrar a la carta para retirar.</p>
+    <div class="fila fila-apilable">
+      <div class="txt">
+        <div class="tit">Pedidos</div>
+        <div class="sub" id="sub-modo"></div>
+      </div>
+      <div class="segmentos" id="cfg-modo" role="group" aria-label="Modo">
+        <button data-v="simulacion">Simulación</button>
+        <button data-v="real">Real</button>
+      </div>
+    </div>
+    <div class="fila fila-apilable">
+      <div class="txt">
+        <div class="tit">Quién puede entrar</div>
+        <div class="sub" id="sub-acceso"></div>
+      </div>
+      <div class="segmentos" id="cfg-acceso" role="group" aria-label="Acceso">
+        <button data-v="admins">Solo admins</button>
+        <button data-v="todos">Todos los clientes</button>
+      </div>
+    </div>
+    <div class="aviso warn" id="aviso-acceso" hidden>Ojo: con "Todos los clientes" cualquier persona con cuenta puede entrar a /retirar y hacer pedidos.</div>
+  </section>
 
   <!-- 1. Estado general -->
   <section class="card">
@@ -239,20 +341,35 @@
     </div>
     <div id="resultados-clientes"></div>
   </section>
+  </div><!-- /tab-config -->
 </main>
+
+<dialog id="dlg-comanda" aria-labelledby="dlg-comanda-tit">
+  <h2 id="dlg-comanda-tit" style="font-size:15px;margin:0 0 4px">Comanda</h2>
+  <p class="desc" style="margin:0 0 12px">Así saldría en la comandera (por ahora no se imprime).</p>
+  <pre class="comanda" id="dlg-comanda-txt"></pre>
+  <div style="text-align:right;margin-top:12px"><button class="btn btn-dark" id="dlg-comanda-cerrar">Cerrar</button></div>
+</dialog>
 
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script type="module">
-import { db } from './js/firebase-config.js';
+import { db, auth } from './js/firebase-config.js';
 import { requireAdmin } from './js/admin-guard.js';
 import {
-  collection, getDocs, getDoc, setDoc, updateDoc, deleteDoc, doc, serverTimestamp
+  collection, getDocs, getDoc, setDoc, updateDoc, deleteDoc, doc, serverTimestamp,
+  query, where, onSnapshot, arrayUnion
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { textoComanda, etiquetaDia } from './js/retiro/comanda.js';
+
+// Dentro del admin (iframe) no repetimos logo ni título
+if (new URLSearchParams(location.search).has('embed')) document.body.classList.add('embed');
 
 // Debe coincidir con CONFIG_DEFAULT de retirar.html
 const CONFIG_DEFAULT = {
   activo: true,
+  modo: 'simulacion',
+  acceso: 'admins',
   mensajePausa: 'Por ahora no estamos tomando pedidos para retirar. ¡Volvé a intentar más tarde!',
   pagos: { mercadopago: true, alRetirar: 'confianza' },
   horario: { dias: [1, 2, 3, 4, 5, 6], desde: '09:00', hasta: '19:00' },
@@ -269,7 +386,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pesos = (n) => '$' + Number(n || 0).toLocaleString('es-AR');
 const fotoThumb = f => typeof f === 'string' ? f : (f?.thumb ?? '');
-const normalizar = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const normalizar = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 let cfg = structuredClone(CONFIG_DEFAULT);
 let cfgGuardada = '';
@@ -296,6 +413,13 @@ async function cargarConfig() {
 }
 
 function renderConfig() {
+  document.querySelectorAll('#cfg-modo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === cfg.modo));
+  $('sub-modo').textContent = cfg.modo === 'real'
+    ? 'Real: se guardan, llegan por Telegram y mail, y aparecen en "Pedidos". No se imprimen.'
+    : 'Simulación: no se guarda nada, solo muestra cómo quedaría.';
+  document.querySelectorAll('#cfg-acceso button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === cfg.acceso));
+  $('sub-acceso').textContent = cfg.acceso === 'todos' ? 'Cualquier cliente logueado.' : 'Solo los usuarios del panel. Los clientes ven "Muy pronto".';
+  $('aviso-acceso').hidden = cfg.acceso !== 'todos';
   $('cfg-activo').checked = cfg.activo;
   $('sub-activo').textContent = cfg.activo ? 'Los clientes pueden hacer pedidos.' : 'En pausa: nadie puede pedir.';
   $('bloque-pausa').hidden = cfg.activo;
@@ -346,6 +470,8 @@ function validar() {
 }
 
 function bindConfig() {
+  $('cfg-modo').onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; cfg.modo = b.dataset.v; renderConfig(); };
+  $('cfg-acceso').onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; cfg.acceso = b.dataset.v; renderConfig(); };
   $('cfg-activo').onchange = (ev) => { cfg.activo = ev.target.checked; renderConfig(); };
   $('cfg-mensaje').oninput = (ev) => { cfg.mensajePausa = ev.target.value; validar(); };
   $('cfg-mp').onchange = (ev) => { cfg.pagos.mercadopago = ev.target.checked; renderConfig(); };
@@ -374,6 +500,7 @@ function bindConfig() {
       await setDoc(doc(db, 'config', 'retiro'), { ...cfg, actualizado: serverTimestamp() });
       cfgGuardada = JSON.stringify(cfg);
       $('estado-guardado').textContent = 'Guardado.';
+      renderTagModo();
       toast('Configuración guardada');
     } catch (e) {
       console.error(e);
@@ -519,17 +646,193 @@ function bindConfianza() {
   });
 }
 
+// ─── Pestañas ───────────────────────────────────────────────────────────────
+function irA(tab) {
+  document.querySelectorAll('.pestanas [role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  $('tab-pedidos').hidden = tab !== 'pedidos';
+  $('tab-config').hidden = tab !== 'config';
+  try { sessionStorage.setItem('retiro-tab', tab); } catch {}
+}
+document.querySelector('.pestanas').onclick = (ev) => { const b = ev.target.closest('[role=tab]'); if (b) irA(b.dataset.tab); };
+
+function renderTagModo() {
+  $('tag-modo').textContent = cfg.modo === 'real' ? (cfg.acceso === 'todos' ? 'En vivo' : 'Prueba real · solo admins') : 'Simulación';
+}
+
+// ─── Pedidos ────────────────────────────────────────────────────────────────
+const ESTADO_TXT = { recibido: 'Recibido', listo: 'Listo para retirar', retirado: 'Retirado', cancelado: 'Cancelado', no_vino: 'No vino' };
+const CERRADOS = ['retirado', 'cancelado', 'no_vino'];
+const isoDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+let fechaPedidos = isoDe(new Date());
+let pedidos = [];
+let idsVistos = null;
+let desuscribirPedidos = null;
+
+function escucharPedidos() {
+  desuscribirPedidos?.();
+  idsVistos = null;
+  $('franjas').innerHTML = '<p class="cargando">Cargando pedidos…</p>';
+  // Solo filtro por fecha (índice simple); el orden se hace acá
+  desuscribirPedidos = onSnapshot(
+    query(collection(db, 'pedidos_retiro'), where('retiro.fecha', '==', fechaPedidos)),
+    (snap) => {
+      const nuevos = idsVistos ? snap.docs.filter(d => !idsVistos.has(d.id)).map(d => d.id) : [];
+      idsVistos = new Set(snap.docs.map(d => d.id));
+      pedidos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderPedidos(new Set(nuevos));
+      nuevos.forEach(id => { const p = pedidos.find(x => x.id === id); toast(`Nuevo pedido ${p?.numero || ''} para las ${p?.retiro?.hora || ''}`); });
+    },
+    (err) => { console.error(err); $('franjas').innerHTML = '<p class="vacio">No se pudieron cargar los pedidos. Recargá la página.</p>'; }
+  );
+}
+
+function renderSelectorDia() {
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  document.querySelectorAll('#sel-dia button').forEach(b => {
+    const d = new Date(hoy); d.setDate(d.getDate() + Number(b.dataset.dia));
+    b.setAttribute('aria-pressed', isoDe(d) === fechaPedidos);
+  });
+  $('fecha-pedidos').value = fechaPedidos;
+}
+
+function renderPedidos(nuevos = new Set()) {
+  const verCerrados = $('ver-cerrados').checked;
+  const activos = pedidos.filter(p => !['cancelado', 'no_vino'].includes(p.estado));
+  const porEstado = (e) => pedidos.filter(p => p.estado === e).length;
+  $('resumen-dia').innerHTML = `
+    <div class="dato"><strong>${activos.length}</strong>pedidos</div>
+    <div class="dato"><strong>${porEstado('recibido')}</strong>por preparar</div>
+    <div class="dato"><strong>${porEstado('listo')}</strong>listos</div>
+    <div class="dato"><strong>${porEstado('retirado')}</strong>retirados</div>
+    <div class="dato"><strong>${pesos(activos.reduce((t, p) => t + (p.total || 0), 0))}</strong>total</div>`;
+
+  const visibles = pedidos.filter(p => verCerrados || !CERRADOS.includes(p.estado));
+  if (!visibles.length) {
+    $('franjas').innerHTML = `<section class="card"><p class="vacio" style="padding:0">${pedidos.length ? 'No hay pedidos abiertos.' : `No hay pedidos para ${esc(etiquetaDia(fechaPedidos).toLowerCase())}.`}</p></section>`;
+    return;
+  }
+  const horas = [...new Set(visibles.map(p => p.retiro?.hora))].sort();
+  const ahora = new Date();
+  const esHoy = fechaPedidos === isoDe(ahora);
+  const hhmmAhora = `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
+
+  $('franjas').innerHTML = horas.map(hora => {
+    const lista = visibles.filter(p => p.retiro?.hora === hora).sort((a, b) => (a.numeroInt || 0) - (b.numeroInt || 0));
+    // Qué hay que preparar en esta franja (sin contar cerrados)
+    const aPreparar = new Map();
+    lista.filter(p => p.estado === 'recibido').forEach(p => (p.items || []).forEach(i => aPreparar.set(i.nombre, (aPreparar.get(i.nombre) || 0) + i.qty)));
+    const pasada = esHoy && hora < hhmmAhora;
+    return `
+    <section class="card franja">
+      <div class="franja-cab${pasada ? ' pasada' : ''}">
+        <span class="hora">${esc(hora)}</span>
+        <span class="cnt">${lista.length} pedido${lista.length === 1 ? '' : 's'}</span>
+      </div>
+      ${aPreparar.size ? `<div class="preparar"><strong>Preparar:</strong> ${[...aPreparar].map(([n, q]) => `${q}× ${esc(n)}`).join(' · ')}</div>` : ''}
+      ${lista.map(p => cardPedido(p, nuevos.has(p.id))).join('')}
+    </section>`;
+  }).join('');
+}
+
+function cardPedido(p, nuevo) {
+  const wa = (p.cliente?.whatsapp || '').replace(/\D/g, '');
+  const pago = p.metodoPago === 'alRetirar'
+    ? (p.estado === 'retirado'
+        ? `<div class="p-pago pagado">💵 Cobrado al retirar · ${pesos(p.total)}</div>`
+        : `<div class="p-pago cobrar">💵 Cobrar ${pesos(p.total)} al retirar</div>`)
+    : `<div class="p-pago pagado">💳 ${p.pagoSimulado ? 'Mercado Pago (simulado)' : 'Pagado con Mercado Pago'} · ${pesos(p.total)}</div>`;
+  const acciones = {
+    recibido: `<button class="btn btn-lima" data-estado="listo" data-id="${p.id}">Listo para retirar</button>
+               <button class="btn btn-peligro" data-estado="cancelado" data-id="${p.id}">Cancelar</button>`,
+    listo: `<button class="btn btn-lima" data-estado="retirado" data-id="${p.id}">Retirado</button>
+            <button class="btn" data-estado="no_vino" data-id="${p.id}">No vino</button>
+            <button class="btn btn-peligro" data-estado="cancelado" data-id="${p.id}">Cancelar</button>`,
+  }[p.estado] || `<button class="btn" data-estado="recibido" data-id="${p.id}">Reabrir</button>`;
+  return `
+  <article class="pedido${CERRADOS.includes(p.estado) ? ' cerrado' : ''}${nuevo ? ' nuevo' : ''}">
+    <div class="p-cab">
+      <span class="p-num">${esc(p.numero)}</span>
+      <span class="badge b-${esc(p.estado)}">${esc(ESTADO_TXT[p.estado] || p.estado)}</span>
+      ${p.prueba ? '<span class="badge b-prueba">Prueba</span>' : ''}
+    </div>
+    <div class="p-cliente">${esc(p.cliente?.nombre || 'Sin nombre')}${wa ? ` · <a href="https://wa.me/549${esc(wa)}" target="_blank" rel="noopener">WhatsApp ${esc(wa)}</a>` : ''}</div>
+    <ul class="p-items">${(p.items || []).map(i => `<li>${i.qty}× ${esc(i.nombre)}</li>`).join('')}</ul>
+    ${p.nota ? `<div class="p-nota">📝 ${esc(p.nota)}</div>` : ''}
+    ${p.motivoCancelacion ? `<div class="p-nota">Motivo: ${esc(p.motivoCancelacion)}</div>` : ''}
+    ${pago}
+    <div class="p-acciones">${acciones}<button class="btn" data-comanda="${p.id}">Ver comanda</button></div>
+  </article>`;
+}
+
+async function cambiarEstado(id, estado, boton) {
+  const p = pedidos.find(x => x.id === id);
+  if (!p) return;
+  const extra = {};
+  if (estado === 'cancelado') {
+    const motivo = prompt(`¿Cancelar el pedido ${p.numero}? Le avisamos por mail.\n\nMotivo (opcional):`, '');
+    if (motivo === null) return;
+    if (motivo.trim()) extra.motivoCancelacion = motivo.trim().slice(0, 200);
+  }
+  if (estado === 'recibido' && !confirm(`¿Reabrir el pedido ${p.numero}?`)) return;
+  boton.disabled = true;
+  try {
+    await updateDoc(doc(db, 'pedidos_retiro', id), {
+      estado, ...extra,
+      historial: arrayUnion({ estado, en: new Date(), por: auth?.currentUser?.email || 'admin' }),
+    });
+    toast(`${p.numero}: ${ESTADO_TXT[estado]}${estado === 'listo' ? ' (le avisamos por mail)' : ''}`);
+    if (estado === 'no_vino' && confianza.has(p.cliente?.uid) &&
+        confirm(`${p.cliente?.nombre || 'Este cliente'} está en la lista de confianza. ¿Lo quitamos para que no pueda pagar al retirar?`)) {
+      await deleteDoc(doc(db, 'retiro_confianza', p.cliente.uid));
+      confianza.delete(p.cliente.uid);
+      renderConfianza();
+      toast('Quitado de clientes de confianza');
+    }
+  } catch (e) {
+    console.error(e);
+    boton.disabled = false;
+    toast('No se pudo cambiar el estado. Probá de nuevo.');
+  }
+}
+
+function bindPedidos() {
+  $('sel-dia').onclick = (ev) => {
+    const b = ev.target.closest('button'); if (!b) return;
+    const d = new Date(); d.setDate(d.getDate() + Number(b.dataset.dia));
+    fechaPedidos = isoDe(d); renderSelectorDia(); escucharPedidos();
+  };
+  $('fecha-pedidos').onchange = (ev) => { if (ev.target.value) { fechaPedidos = ev.target.value; renderSelectorDia(); escucharPedidos(); } };
+  $('ver-cerrados').onchange = () => renderPedidos();
+  $('franjas').onclick = (ev) => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.estado) return cambiarEstado(b.dataset.id, b.dataset.estado, b);
+    if (b.dataset.comanda) {
+      const p = pedidos.find(x => x.id === b.dataset.comanda);
+      $('dlg-comanda-txt').textContent = textoComanda(p, etiquetaDia(p.retiro.fecha));
+      $('dlg-comanda').showModal();
+    }
+  };
+  $('dlg-comanda-cerrar').onclick = () => $('dlg-comanda').close();
+  // El orden "pasada / no pasada" de las franjas se refresca cada minuto
+  setInterval(() => { if (pedidos.length) renderPedidos(); }, 60000);
+}
+
 // ─── Inicio ─────────────────────────────────────────────────────────────────
 requireAdmin(async () => {
   $('main').hidden = false;
-  bindConfig(); bindPlatos(); bindConfianza();
+  let tab = 'pedidos';
+  try { tab = sessionStorage.getItem('retiro-tab') || 'pedidos'; } catch {}
+  irA(tab);
+  bindConfig(); bindPlatos(); bindConfianza(); bindPedidos();
+  renderSelectorDia();
+  escucharPedidos();
   try {
     await Promise.all([cargarConfig(), cargarPlatos(), cargarConfianza()]);
   } catch (e) {
     console.error(e);
     toast('No se pudo cargar todo. Recargá la página.');
   }
-  renderConfig(); renderPlatos(); renderConfianza();
+  renderConfig(); renderPlatos(); renderConfianza(); renderTagModo();
 });
 </script>
 </body>

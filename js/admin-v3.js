@@ -58,6 +58,7 @@ const GRUPOS = [
     { titulo: 'Club', items: [['clientes', 'Socios'], ['socios', 'Análisis']] },
     { titulo: 'Tienda', items: [['tienda-dashboard', 'Ventas'], ['tienda-ordenes', 'Órdenes'], ['tienda-productos', 'Productos'], ['tienda-cupones', 'Cupones'], ['tienda-carrito-abandonado', 'Recuperar ventas']] },
     { titulo: 'Carta', items: [['carta-platos', 'Platos'], ['carta-stats', 'Estadísticas']] },
+    { titulo: 'Pedí y retirá', items: [['retiros', 'Pedidos para retirar']] },
     { titulo: 'Marketing', items: [['mails', 'Mails'], ['reviews', 'Reviews Google'], ['qrs', 'Códigos QR']] },
     { titulo: 'Ajustes', plegable: true, items: [['tienda-config', 'Tienda'], ['usuarios-panel', 'Usuarios del panel'], ['logs', 'Auditoría'], ['tools', 'Herramientas']] },
 ];
@@ -186,6 +187,7 @@ const DESTINOS = [
     ['tienda-carrito-abandonado', 'Carritos abandonados', 'recuperar ventas'],
     ['tienda-arrepentimientos', 'Arrepentimientos', 'devoluciones'], ['carta-platos', 'Platos de la carta', 'menu'],
     ['carta-secciones', 'Secciones de la carta', 'menu'], ['carta-stats', 'Estadísticas de la carta', 'menu'],
+    ['retiros', 'Pedidos para retirar', 'retiro pedí take away'],
     ['mails', 'Mails masivos', 'campañas'], ['reviews', 'Reviews de Google', 'reseñas'],
     ['qrs', 'Códigos QR', ''], ['tienda-config', 'Configuración de la tienda', 'ajustes'],
     ['tienda-clarus', 'ClarusHub', ''], ['usuarios-panel', 'Usuarios del panel', 'permisos'],
