@@ -2509,6 +2509,21 @@
                         <label>Instagram Usuario (sin @)</label>
                         <input type="text" id="conf-contact-ig" placeholder="Ej: corcegacafe">
                     </div>
+
+                    <h5 style="margin: 25px 0 12px; font-size: 13px;">Botón flotante de WhatsApp en la tienda</h5>
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom: 15px;">
+                        <input type="checkbox" id="conf-wa-boton-activo" checked>
+                        <span>Mostrar el botón (usa el número de arriba)</span>
+                    </label>
+                    <div class="input-group">
+                        <label>Texto al pasar el mouse <span style="font-weight:400; color:#aaa;">(máx. 28)</span></label>
+                        <input type="text" id="conf-wa-boton-texto" maxlength="28" placeholder="Escribile a la isla">
+                    </div>
+                    <div class="input-group">
+                        <label>Mensaje que llega escrito en WhatsApp</label>
+                        <input type="text" id="conf-wa-boton-mensaje" maxlength="200" placeholder="¡Hola Córcega! Vengo de la tienda online 👋">
+                        <small style="color: var(--text-muted); font-size: 11px;">Si lo dejás vacío se usan los textos de ejemplo.</small>
+                    </div>
                 </div>
             </div>
 
@@ -3506,7 +3521,7 @@
         import {
             ref, uploadBytes, getDownloadURL
         } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
-        import * as tiendaAdmin from './js/tienda/admin-tienda.js?v=31';
+        import * as tiendaAdmin from './js/tienda/admin-tienda.js?v=32';
         window.tiendaAdmin = tiendaAdmin;
         import * as cartaAdmin from './js/carta/admin-carta.js?v=12';
         window.cartaAdmin = cartaAdmin;

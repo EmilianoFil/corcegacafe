@@ -1331,6 +1331,12 @@ export async function loadConfigStore() {
                 document.getElementById('conf-contact-wa').value = data.contacto?.whatsapp || "";
             if (document.getElementById('conf-contact-ig'))
                 document.getElementById('conf-contact-ig').value = data.contacto?.instagram || "";
+            if (document.getElementById('conf-wa-boton-activo'))
+                document.getElementById('conf-wa-boton-activo').checked = data.contacto?.botonActivo !== false;
+            if (document.getElementById('conf-wa-boton-texto'))
+                document.getElementById('conf-wa-boton-texto').value = data.contacto?.botonTexto || "";
+            if (document.getElementById('conf-wa-boton-mensaje'))
+                document.getElementById('conf-wa-boton-mensaje').value = data.contacto?.botonMensaje || "";
 
             // Agenda
             if (document.getElementById('conf-agenda-min'))
@@ -1396,7 +1402,10 @@ export async function guardarConfigStore() {
         },
         contacto: {
             whatsapp: document.getElementById('conf-contact-wa').value.trim(),
-            instagram: document.getElementById('conf-contact-ig').value.trim()
+            instagram: document.getElementById('conf-contact-ig').value.trim(),
+            botonActivo: document.getElementById('conf-wa-boton-activo')?.checked ?? true,
+            botonTexto: document.getElementById('conf-wa-boton-texto')?.value.trim() || '',
+            botonMensaje: document.getElementById('conf-wa-boton-mensaje')?.value.trim() || ''
         },
         agenda: {
             minAnticipacion: parseInt(document.getElementById('conf-agenda-min').value) || 0,
