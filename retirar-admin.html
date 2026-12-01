@@ -42,7 +42,8 @@
   .btn-dark { background: var(--grafito); color: #fff; border-color: var(--grafito); }
   .btn:disabled { opacity: .5; cursor: not-allowed; }
 
-  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 80px; display: grid; gap: 16px; }
+  /* minmax(0, 1fr): que los textos largos (nombres de platos, selects) no ensanchen la columna en el celular */
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; }
   .card h2 { font-size: 15px; margin: 0 0 4px; }
   .card .desc { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
@@ -114,6 +115,7 @@
     .topbar .btn span { display: none; }
     .card { padding: 16px; }
     .fila { flex-wrap: wrap; }
+    .fila-apilable .txt { flex-basis: 100%; }
   }
 </style>
 </head>
@@ -156,7 +158,7 @@
       </div>
       <label class="switch"><input type="checkbox" id="cfg-mp" aria-label="Mercado Pago"><span class="pista"></span></label>
     </div>
-    <div class="fila">
+    <div class="fila fila-apilable">
       <div class="txt">
         <div class="tit">Pago al retirar</div>
         <div class="sub" id="sub-alretirar"></div>
@@ -186,18 +188,28 @@
           <option value="60">1 hora</option><option value="90">1 hora y media</option>
         </select>
       </label>
+      <label class="campo">Pedir hasta dentro de
+        <select class="input" id="cfg-ventana">
+          <option value="1">1 hora</option><option value="2">2 horas</option>
+          <option value="3">3 horas</option><option value="4">4 horas</option>
+          <option value="6">6 horas</option><option value="0">Sin límite</option>
+        </select>
+      </label>
       <label class="campo">Horarios cada
         <select class="input" id="cfg-intervalo">
           <option value="10">10 minutos</option><option value="15">15 minutos</option>
           <option value="30">30 minutos</option>
         </select>
       </label>
-      <label class="campo">Se puede pedir para
+      <label class="campo">Días
         <select class="input" id="cfg-adelante">
           <option value="0">Solo hoy</option><option value="1">Hoy y mañana</option>
         </select>
       </label>
     </div>
+    <label class="campo" style="margin-top:14px">Aviso debajo de los horarios (lo ven al elegir la hora y al confirmar)
+      <textarea class="input" id="cfg-aviso" maxlength="220"></textarea>
+    </label>
     <div class="aviso err" id="aviso-horario" hidden></div>
   </section>
 
@@ -245,8 +257,10 @@ const CONFIG_DEFAULT = {
   pagos: { mercadopago: true, alRetirar: 'confianza' },
   horario: { dias: [1, 2, 3, 4, 5, 6], desde: '09:00', hasta: '19:00' },
   anticipacionMin: 30,
+  ventanaMaxHoras: 3,
   intervaloMin: 15,
   diasAdelante: 1,
+  avisoDemora: 'Lo vamos a tener listo para ese horario, pero si hay mucho movimiento puede demorar unos minutitos más. ¡Gracias por la paciencia!',
 };
 // Lunes primero; el valor es el de Date.getDay()
 const DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
@@ -301,7 +315,9 @@ function renderConfig() {
   $('cfg-hasta').value = cfg.horario.hasta;
   $('cfg-anticipacion').value = String(cfg.anticipacionMin);
   $('cfg-intervalo').value = String(cfg.intervaloMin);
+  $('cfg-ventana').value = String(cfg.ventanaMaxHoras);
   $('cfg-adelante').value = String(cfg.diasAdelante);
+  $('cfg-aviso').value = cfg.avisoDemora;
   validar();
 }
 
@@ -348,6 +364,8 @@ function bindConfig() {
   $('cfg-anticipacion').onchange = (ev) => { cfg.anticipacionMin = Number(ev.target.value); validar(); };
   $('cfg-intervalo').onchange = (ev) => { cfg.intervaloMin = Number(ev.target.value); validar(); };
   $('cfg-adelante').onchange = (ev) => { cfg.diasAdelante = Number(ev.target.value); validar(); };
+  $('cfg-ventana').onchange = (ev) => { cfg.ventanaMaxHoras = Number(ev.target.value); validar(); };
+  $('cfg-aviso').oninput = (ev) => { cfg.avisoDemora = ev.target.value; validar(); };
 
   $('btn-guardar').onclick = async () => {
     $('btn-guardar').disabled = true;
