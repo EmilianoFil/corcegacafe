@@ -44,7 +44,10 @@ async function initWhatsappFloat() {
     a.className = 'wa-float';
     const armarLink = () => {
         const producto = productoActual();
-        const mensaje = producto ? sinEmojis(MENSAJE_PRODUCTO + producto) : mensajeBase;
+        const base = producto ? sinEmojis(MENSAJE_PRODUCTO + producto) : mensajeBase;
+        // En cursiva (_texto_ en WhatsApp) y con un salto de línea al final,
+        // para que el cursor quede abajo y el cliente escriba directo
+        const mensaje = `_${base.replace(/_/g, '')}_\n`;
         a.href = `https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`;
     };
     armarLink();
