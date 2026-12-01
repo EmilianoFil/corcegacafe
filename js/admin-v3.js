@@ -51,7 +51,6 @@ const MADRE = {
     'tienda-arrepentimientos': 'tienda-carrito-abandonado',
     'carta-secciones': 'carta-platos',
     'tienda-clarus': 'tienda-config',
-    'retiros-config': 'retiros',
 };
 
 const GRUPOS = [
@@ -59,9 +58,9 @@ const GRUPOS = [
     { titulo: 'Club', items: [['clientes', 'Socios'], ['socios', 'Análisis']] },
     { titulo: 'Tienda', items: [['tienda-dashboard', 'Ventas'], ['tienda-ordenes', 'Órdenes'], ['tienda-productos', 'Productos'], ['tienda-cupones', 'Cupones'], ['tienda-carrito-abandonado', 'Recuperar ventas']] },
     { titulo: 'Carta', items: [['carta-platos', 'Platos'], ['carta-stats', 'Estadísticas']] },
-    { titulo: 'Pedí y retirá', items: [['retiros', 'Pedidos para retirar']] },
+    { titulo: 'Pedí y retirá', items: [['retiros', 'Pedidos']] },
     { titulo: 'Marketing', items: [['mails', 'Mails'], ['reviews', 'Reviews Google'], ['qrs', 'Códigos QR']] },
-    { titulo: 'Ajustes', plegable: true, items: [['tienda-config', 'Tienda'], ['usuarios-panel', 'Usuarios del panel'], ['logs', 'Auditoría'], ['tools', 'Herramientas']] },
+    { titulo: 'Ajustes', plegable: true, items: [['tienda-config', 'Tienda'], ['retiros-config', 'Retiros'], ['usuarios-panel', 'Usuarios del panel'], ['logs', 'Auditoría'], ['tools', 'Herramientas']] },
 ];
 
 function ponerTexto(a, texto) {

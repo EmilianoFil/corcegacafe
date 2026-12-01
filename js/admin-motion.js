@@ -327,7 +327,7 @@
             'tienda-config': 'gear', 'tienda-clarus': 'link', 'carta-secciones': 'list',
             'carta-platos': 'plate', 'carta-stats': 'chart', mails: 'mail', reviews: 'star',
             'usuarios-panel': 'lock', logs: 'scroll', tools: 'wrench', qrs: 'qr',
-            retiros: 'reloj', 'retiros-config': 'gear',
+            retiros: 'reloj', 'retiros-config': 'reloj',
         };
         const svg = (k) => `<svg class="mx-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k]}</svg>`;
         document.querySelectorAll('#main-nav a').forEach(a => {
