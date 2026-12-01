@@ -710,7 +710,7 @@ async function confirmarPedido() {
     if (enviando) return;
     const tel = (perfil.whatsapp || $('pedido-tel').value.trim()).replace(/\D/g, '');
     const nota = $('pedido-nota').value.trim();
-    const real = config.modo === 'real';
+    let real = config.modo === 'real';
 
     let pedido = {
         cliente: { nombre: perfil.nombre || usuario.displayName || '', whatsapp: tel },
@@ -725,7 +725,8 @@ async function confirmarPedido() {
         nota,
     };
 
-    if (real) {
+    // En simulación también se guarda (marcado como simulado) para verlo en el panel
+    {
         enviando = true; validarPedido(); $('pedido-error').textContent = '';
         try {
             const { data } = await crearPedidoRetiro({
@@ -735,6 +736,7 @@ async function confirmarPedido() {
             });
             // Lo que vale es lo que guardó el servidor (precios y nombres actuales)
             pedido = { ...pedido, numero: data.numero, items: data.items, total: data.total, cliente: data.cliente };
+            real = !data.simulado;   // manda lo que decidió el servidor
         } catch (e) {
             console.error(e);
             $('pedido-error').textContent = e?.message && e.code !== 'functions/internal'
@@ -743,21 +745,19 @@ async function confirmarPedido() {
         } finally {
             enviando = false; validarPedido();
         }
-    } else {
-        console.info('[retirar] Pedido simulado:', pedido);
     }
 
     const etiqueta = etiquetaDia(diaElegido);
-    $('titulo-ok').textContent = real ? `¡Pedido ${pedido.numero} recibido!` : '¡Pedido recibido!';
+    $('titulo-ok').textContent = real ? `¡Pedido ${pedido.numero} recibido!` : `¡Pedido ${pedido.numero} recibido! (simulado)`;
     $('resumen-ok').innerHTML = `Te esperamos <strong>${esc(etiqueta.toLowerCase())} a las ${horaElegida}</strong>.<br>` +
         (pagoElegido === 'alRetirar' ? `Pagás <strong>${pesos(pedido.total)}</strong> al retirar.`
             : real ? 'Pago con Mercado Pago <strong>simulado</strong> (prueba).' : 'Ya está pago con Mercado Pago.') +
         (config.avisoDemora ? `<br><span style="font-size:.8rem;color:var(--muted)">${esc(config.avisoDemora)}</span>` : '');
     $('nota-prueba').innerHTML = real
         ? 'Te mandamos un mail con el detalle. Podés seguirlo en <strong>Mis pedidos</strong>.<br>Por ahora no se imprime en el local. Así saldría la comanda:'
-        : 'Esto es una <strong>simulación</strong>: el pedido no se guardó ni se imprimió.<br>Así se vería la comanda en el local:';
+        : 'Esto es una <strong>simulación</strong>: el pedido se guardó para verlo en el panel, pero no avisa a nadie ni se imprime. Se borra al pasar a modo real.<br>Así se vería la comanda en el local:';
     $('comanda').textContent = textoComanda(pedido, etiqueta);
-    if (real) clavePedido = null;   // el próximo pedido es otro
+    clavePedido = null;   // el próximo pedido es otro
     cerrarHoja('hoja-pedido');
     abrirHoja('hoja-ok');
 }
@@ -775,8 +775,9 @@ function escucharMisPedidos() {
         query(collection(db, 'pedidos_retiro'), where('cliente.uid', '==', usuario.uid)),
         (snap) => {
             const antes = new Map(misPedidos.map(p => [p.id, p.estado]));
+            // Por fecha de creación: los simulados (S-) y reales (R-) tienen numeración aparte
             misPedidos = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                .sort((a, b) => (b.numeroInt || 0) - (a.numeroInt || 0));
+                .sort((a, b) => (b.creado?.toMillis?.() ?? Infinity) - (a.creado?.toMillis?.() ?? Infinity));
             // Aviso en vivo cuando el local lo marca como listo
             misPedidos.forEach(p => {
                 if (antes.has(p.id) && antes.get(p.id) !== 'listo' && p.estado === 'listo') toast(`¡Tu pedido ${p.numero} está listo! 🎉`);
@@ -797,7 +798,7 @@ function renderMisPedidos() {
         <article class="mi-pedido">
             <div class="cab">
                 <span class="num">${esc(p.numero)}</span>
-                <span class="estado-badge e-${esc(p.estado)}">${esc(ESTADOS[p.estado] || p.estado)}</span>
+                <span class="estado-badge e-${esc(p.estado)}">${esc(ESTADOS[p.estado] || p.estado)}${p.simulado ? ' · simulado' : ''}</span>
             </div>
             <div class="cuando">Retiro ${esc(etiquetaDia(p.retiro?.fecha).toLowerCase())} a las ${esc(p.retiro?.hora)}</div>
             <div class="det">${(p.items || []).map(i => `${i.qty}× ${esc(i.nombre)}`).join('<br>')}</div>

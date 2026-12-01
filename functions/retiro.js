@@ -8,6 +8,10 @@
  * - onPedidoRetiroCreated: aviso por Telegram + mail de confirmación.
  * - onPedidoRetiroUpdated: mail cuando pasa a "listo" o "cancelado".
  *
+ * En modo simulación el pedido TAMBIÉN se guarda (para verlo en el panel),
+ * marcado simulado:true, con numeración propia (S-0001) y sin Telegram ni
+ * mails. El admin los borra todos al pasar a modo real.
+ *
  * Por ahora NO se imprime en la comandera (el print-service no escucha esta
  * colección). Mercado Pago todavía no está integrado: si se elige, el pedido
  * queda marcado como pago SIMULADO.
@@ -140,7 +144,7 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
     const admin_ = await esAdmin(db, auth);
 
     if (cfg.acceso !== "todos" && !admin_) throw new HttpsError("permission-denied", "Todavía no está disponible.");
-    if (cfg.modo !== "real") throw new HttpsError("failed-precondition", "Los pedidos están en modo simulación.");
+    const simulado = cfg.modo !== "real";
     if (!cfg.activo) throw new HttpsError("failed-precondition", "Ahora no estamos tomando pedidos para retirar.");
 
     // Clave de idempotencia: un reintento del mismo checkout no duplica el pedido
@@ -148,7 +152,11 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
     if (!/^[A-Za-z0-9-]{8,64}$/.test(clave)) throw new HttpsError("invalid-argument", "Falta la clave del pedido.");
     const ref = db.collection("pedidos_retiro").doc(`${auth.uid}_${clave}`);
     const previo = await ref.get();
-    if (previo.exists) return { id: ref.id, numero: previo.data().numero, repetido: true };
+    if (previo.exists) {
+      const d = previo.data();
+      return { id: ref.id, numero: d.numero, repetido: true, simulado: !!d.simulado, items: d.items, total: d.total,
+        cliente: { nombre: d.cliente?.nombre || "", whatsapp: d.cliente?.whatsapp || "" } };
+    }
 
     // Ítems: se releen de la carta (precio y nombre del servidor, no del navegador)
     const pedidos = Array.isArray(data.items) ? data.items : [];
@@ -206,18 +214,20 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
     }
 
     const nota = String(data.nota || "").trim().slice(0, 200);
-    const contador = db.doc("metadata/pedidos_retiro");
+    // Los simulados llevan su propio contador para no gastar números reales
+    const contador = db.doc(simulado ? "metadata/pedidos_retiro_sim" : "metadata/pedidos_retiro");
 
     const resultado = await db.runTransaction(async (t) => {
       const [ya, cont] = await Promise.all([t.get(ref), t.get(contador)]);
       if (ya.exists) return { numero: ya.data().numero, repetido: true };
       const n = (cont.exists ? cont.data().ultimo || 0 : 0) + 1;
-      const numero = `R-${String(n).padStart(4, "0")}`;
+      const numero = `${simulado ? "S" : "R"}-${String(n).padStart(4, "0")}`;
       t.set(contador, { ultimo: n }, { merge: true });
       t.set(ref, {
         numero, numeroInt: n,
-        modo: "real",
-        prueba: cfg.acceso !== "todos",   // mientras solo entran admins, todo es de prueba
+        modo: simulado ? "simulacion" : "real",
+        simulado,
+        prueba: simulado || cfg.acceso !== "todos",   // mientras solo entran admins, todo es de prueba
         estado: "recibido",
         cliente,
         items,
@@ -234,7 +244,7 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
       return { numero, repetido: false };
     });
 
-    return { id: ref.id, numero: resultado.numero, repetido: resultado.repetido, items, total, cliente: { nombre: cliente.nombre, whatsapp } };
+    return { id: ref.id, numero: resultado.numero, repetido: resultado.repetido, simulado, items, total, cliente: { nombre: cliente.nombre, whatsapp } };
   });
 
   async function enviarMail(pedido, asunto, html) {
@@ -249,7 +259,7 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
     { document: "pedidos_retiro/{id}", region: "us-central1", secrets: [zeptoToken, TELEGRAM_BOT_TOKEN] },
     async (event) => {
       const p = event.data?.data();
-      if (!p) return;
+      if (!p || p.simulado) return;   // los simulados no avisan a nadie
       const pago = p.metodoPago === "alRetirar" ? `💵 Cobrar ${pesos(p.total)} al retirar` : (p.pagoSimulado ? "💳 Mercado Pago (simulado)" : "💳 Pagado");
       await notificarTelegram(
         `${p.prueba ? "🧪 *PRUEBA* · " : ""}🛍️ *Nuevo retiro ${p.numero}*\n` +
@@ -278,7 +288,7 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
     { document: "pedidos_retiro/{id}", region: "us-central1", secrets: [zeptoToken] },
     async (event) => {
       const antes = event.data.before.data(), p = event.data.after.data();
-      if (!p || antes.estado === p.estado || !ESTADOS.includes(p.estado)) return;
+      if (!p || p.simulado || antes.estado === p.estado || !ESTADOS.includes(p.estado)) return;
       try {
         if (p.estado === "listo" && !p.mailListoEn) {
           const intro = `Hola <strong>${escHtml(p.cliente?.nombre || "")}</strong>, tu pedido <strong>${p.numero}</strong> ya está listo. ¡Podés pasar a buscarlo!`;

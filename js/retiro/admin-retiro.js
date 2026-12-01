@@ -5,7 +5,7 @@
 import { db, auth } from '../firebase-config.js';
 import {
     collection, getDocs, getDoc, setDoc, updateDoc, deleteDoc, doc, serverTimestamp,
-    query, where, onSnapshot, arrayUnion
+    query, where, onSnapshot, arrayUnion, writeBatch
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { textoComanda, etiquetaDia } from './comanda.js?v=2';
 
@@ -186,7 +186,7 @@ function cardPedido(p, nuevo) {
         <div class="rt-p-cab">
             <span class="rt-num">${esc(p.numero)}</span>
             <span class="rt-badge rt-b-${esc(p.estado)}">${esc(ESTADO_TXT[p.estado] || p.estado)}</span>
-            ${p.prueba ? '<span class="rt-badge rt-b-prueba">Prueba</span>' : ''}
+            ${p.simulado ? '<span class="rt-badge rt-b-prueba">Simulado</span>' : p.prueba ? '<span class="rt-badge rt-b-prueba">Prueba</span>' : ''}
         </div>
         <div class="rt-cliente">${esc(p.cliente?.nombre || 'Sin nombre')}${wa ? ` · <a href="https://wa.me/549${esc(wa)}" target="_blank" rel="noopener">WhatsApp ${esc(wa)}</a>` : ''}</div>
         <ul class="rt-items">${(p.items || []).map(i => `<li>${i.qty}× ${esc(i.nombre)}</li>`).join('')}</ul>
@@ -360,7 +360,7 @@ function renderConfig() {
     marcar('rt-cfg-modo', cfg.modo);
     $('rt-sub-modo').textContent = cfg.modo === 'real'
         ? 'Real: se guardan, llegan por Telegram y mail, y aparecen en Pedidos. No se imprimen.'
-        : 'Simulación: no se guarda nada, solo muestra cómo quedaría.';
+        : 'Simulación: se guardan como "Simulado" y aparecen en Pedidos, pero no avisan por Telegram ni mail. Al pasar a Real se borran todos.';
     marcar('rt-cfg-acceso', cfg.acceso);
     $('rt-sub-acceso').textContent = cfg.acceso === 'todos' ? 'Cualquier cliente logueado.' : 'Solo los usuarios del panel. Los clientes ven "Muy pronto".';
     $('rt-aviso-acceso').hidden = cfg.acceso !== 'todos';
@@ -431,8 +431,23 @@ function bindConfig() {
         $('rt-btn-guardar').disabled = true;
         $('rt-estado-guardado').textContent = 'Guardando…';
         try {
+            // Al pasar de Simulación a Real se borran todos los pedidos simulados
+            let simulados = [];
+            const pasaAReal = cfg.modo === 'real' && JSON.parse(cfgGuardada).modo !== 'real';
+            if (pasaAReal) {
+                simulados = (await getDocs(query(collection(db, 'pedidos_retiro'), where('simulado', '==', true)))).docs;
+                if (simulados.length && !confirm(`Al pasar a Real se borran los ${simulados.length} pedido${simulados.length === 1 ? '' : 's'} simulado${simulados.length === 1 ? '' : 's'}. ¿Seguimos?`)) {
+                    $('rt-estado-guardado').textContent = 'Hay cambios sin guardar.';
+                    validar();
+                    return;
+                }
+            }
             await setDoc(doc(db, 'config', 'retiro'), { ...cfg, actualizado: serverTimestamp() });
             cfgGuardada = JSON.stringify(cfg);
+            if (pasaAReal) await borrarSimulados(simulados).catch(e => {
+                console.error(e);
+                alert('❌ Se guardó, pero no se pudieron borrar todos los pedidos simulados. Volvé a guardar en Simulación y después en Real.');
+            });
             $('rt-estado-guardado').textContent = 'Guardado.';
             renderTagModo();
             alert('Configuración de retiros guardada');
@@ -443,6 +458,17 @@ function bindConfig() {
         validar();
     };
     window.addEventListener('beforeunload', (ev) => { if (iniciadoConfig && JSON.stringify(cfg) !== cfgGuardada) ev.preventDefault(); });
+}
+
+// Borra los pedidos simulados (de a 400 por lote) y reinicia su numeración S-0001
+async function borrarSimulados(docs) {
+    for (let i = 0; i < docs.length; i += 400) {
+        const lote = writeBatch(db);
+        docs.slice(i, i + 400).forEach(d => lote.delete(d.ref));
+        await lote.commit();
+    }
+    await setDoc(doc(db, 'metadata', 'pedidos_retiro_sim'), { ultimo: 0 });
+    if (docs.length) alert(`🧹 Se borraron ${docs.length} pedido${docs.length === 1 ? '' : 's'} simulado${docs.length === 1 ? '' : 's'}`);
 }
 
 // ── Platos ──
