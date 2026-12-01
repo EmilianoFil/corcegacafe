@@ -8,8 +8,21 @@ import { db } from '../firebase-config.js';
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 const TEXTO_DEFAULT = 'Escribile a la isla';
-const MENSAJE_DEFAULT = '¡Hola Córcega! Vengo de la tienda online 👋';
+const MENSAJE_DEFAULT = '¡Hola Córcega! Vengo de la tienda online';
+const MENSAJE_PRODUCTO = '¡Hola Córcega! Tengo una consulta sobre: ';
 const PEEK_KEY = 'corcega_wa_peek';
+
+// WhatsApp (sobre todo la app de escritorio) rompe los emojis que llegan por
+// wa.me y los muestra como "?", así que se sacan del mensaje.
+const sinEmojis = (s) => s.replace(/[\p{Extended_Pictographic}\u200D\uFE0F]/gu, '').replace(/\s{2,}/g, ' ').trim();
+
+// En la página de un producto, el nombre del producto (si ya cargó)
+function productoActual() {
+    const titulo = document.getElementById('prod-title');
+    const nombre = document.getElementById('breadcrumb-name');
+    if (!titulo || !nombre || titulo.textContent.trim() === 'Cargando...') return '';
+    return nombre.textContent.trim();
+}
 
 async function initWhatsappFloat() {
     let contacto = {};
@@ -25,11 +38,16 @@ async function initWhatsappFloat() {
     if (!numero || contacto.botonActivo === false) return;
 
     const texto = (contacto.botonTexto || '').trim() || TEXTO_DEFAULT;
-    const mensaje = (contacto.botonMensaje || '').trim() || MENSAJE_DEFAULT;
+    const mensajeBase = sinEmojis(contacto.botonMensaje || '') || MENSAJE_DEFAULT;
 
     const a = document.createElement('a');
     a.className = 'wa-float';
-    a.href = `https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`;
+    const armarLink = () => {
+        const producto = productoActual();
+        const mensaje = producto ? sinEmojis(MENSAJE_PRODUCTO + producto) : mensajeBase;
+        a.href = `https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`;
+    };
+    armarLink();
     a.target = '_blank';
     a.rel = 'noopener';
     a.setAttribute('aria-label', `${texto} (WhatsApp)`);
@@ -44,7 +62,10 @@ async function initWhatsappFloat() {
     label.textContent = texto;
 
     a.append(icon, label);
+    // El producto se carga después que el botón: se arma el link al momento de usarlo
+    ['pointerenter', 'focus', 'touchstart'].forEach(ev => a.addEventListener(ev, armarLink, { passive: true }));
     a.addEventListener('click', () => {
+        armarLink();
         window.gtag?.('event', 'whatsapp_click', { origen: 'boton_flotante_tienda' });
         window.fbq?.('track', 'Contact');
     });
