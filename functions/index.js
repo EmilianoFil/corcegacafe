@@ -3616,3 +3616,6 @@ function _crearListenerCartaSocial(coleccion, emoji, verbo) {
 exports.onCartaFavoritoEscrito = _crearListenerCartaSocial("carta_favoritos", "❤️", "le dio like a");
 exports.onCartaQuieroProbarEscrito = _crearListenerCartaSocial("carta_quiero_probar", "🔖", "quiere probar");
 exports.onCartaProbadoEscrito = _crearListenerCartaSocial("carta_probados", "✅", "ya probó");
+
+// Cafés servidos, para los indicadores de ClarusHub (solo lectura, IAM)
+exports.getCoffeeEvents = require("./coffee-events").getCoffeeEvents;

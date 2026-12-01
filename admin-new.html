@@ -5579,13 +5579,26 @@
         };
 
         document.getElementById("btn-deshacer-new").onclick = async () => {
-            if (!lastOp.dni) return;
-            const ref = doc(db, "clientes", lastOp.dni);
-            await updateDoc(ref, lastOp.data);
-            alert("Operación revertida.");
-            lastOp.dni = null;
-            document.getElementById("deshacer-box").style.display = "none";
-            document.getElementById("resultado-puntos").style.display = "none";
+            const { dni, data } = lastOp;
+            if (!dni) return;
+            const btn = document.getElementById("btn-deshacer-new");
+            btn.disabled = true; // un doble clic dejaría dos registros y anularía dos sellos
+            try {
+                await updateDoc(doc(db, "clientes", dni), data);
+                // Mismo registro que admin.html: los indicadores lo usan para no contar el sello
+                await addDoc(collection(db, "logs"), {
+                    usuario: auth.currentUser?.email || "admin",
+                    accion: "deshacer_operacion",
+                    detalles: `Reversión manual sobre DNI ${dni}`,
+                    timestamp: new Date()
+                });
+                alert("Operación revertida.");
+                lastOp.dni = null;
+                document.getElementById("deshacer-box").style.display = "none";
+                document.getElementById("resultado-puntos").style.display = "none";
+            } finally {
+                btn.disabled = false;
+            }
         };
 
         // --- CLIENTES TABLE LOGIC ---
