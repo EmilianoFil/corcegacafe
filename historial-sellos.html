@@ -554,7 +554,7 @@ async function renderGeneral() {
       </div>
       `}
 
-      <p class="foot">Los datos salen del registro de actividad del admin, en hora de Argentina. Los turnos que armes quedan guardados en este navegador. Si un sello se deshizo con el botón “Deshacer” del admin nuevo, ese deshacer no queda registrado y el sello puede seguir apareciendo acá.</p>
+      <p class="foot">Los datos salen del registro de actividad del admin, en hora de Argentina. Los turnos que armes quedan guardados en este navegador. Si un sello se deshizo con el botón “Deshacer”, acá igual se sigue contando.</p>
     `;
 
     conectarPeriodo(v => { rangoGeneral = v; topVisibles = 15; });
@@ -695,7 +695,7 @@ function renderCliente() {
       </section>
       `}
 
-      <p class="foot">Los datos salen del registro de actividad del admin, en hora de Argentina. Si un sello se deshizo con el botón “Deshacer” del admin nuevo, ese deshacer no queda registrado y el sello puede seguir apareciendo acá. Por eso el total puede no coincidir exacto con la tarjeta.</p>
+      <p class="foot">Los datos salen del registro de actividad del admin, en hora de Argentina. Si un sello se deshizo con el botón “Deshacer”, acá igual se sigue contando y el movimiento “Se deshizo” aparece aparte (los hechos desde el admin nuevo antes del 1 dic 2026 no quedaron registrados). Por eso el total puede no coincidir exacto con la tarjeta.</p>
     `;
 
     conectarPeriodo(v => { rangoCliente = v; });
