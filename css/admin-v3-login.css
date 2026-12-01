@@ -81,3 +81,11 @@ button:focus-visible { outline: none; box-shadow: 0 0 0 3px #ECFCCB, 0 0 0 4px #
     border: 2.5px solid #ECFCCB; border-top-color: #84CC16; animation: v3-gira .7s linear infinite;
 }
 @keyframes v3-gira { to { transform: rotate(360deg); } }
+
+/* Ayuda del login: recuperar contraseña (link) y WhatsApp a Emi */
+.ayuda-login .link-recuperar { color: #475569; font-weight: 500; font-size: .84rem; }
+.ayuda-login .link-recuperar:hover { color: #0F172A; transform: none; box-shadow: none; }
+.btn-emi { border-radius: 10px; font: 600 .9rem Inter, sans-serif; transition: transform .15s, box-shadow .15s; }
+.btn-emi:hover { transform: translateY(-1px); box-shadow: 0 10px 15px -3px rgba(37, 211, 102, .3); }
+#recuperarMsg { font-size: .85rem; line-height: 1.45; text-align: left; }
+#recuperarMsg.ok { border-radius: 10px; }
