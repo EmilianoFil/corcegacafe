@@ -246,7 +246,7 @@ async function showProfile(user) {
     if (document.getElementById('user-nac-dia')) document.getElementById('user-nac-dia').value = diaRec;
     if (document.getElementById('user-nac-mes')) document.getElementById('user-nac-mes').value = mesRec;
 
-    fetchOrders(dni, user.email);
+    fetchOrders(user.uid, user.email);
     loadAddresses(user.uid);
 
     // Hash routing: tienda-cuenta.html#datos → abre ese tab
@@ -442,21 +442,21 @@ if (btnLinkDni) {
     };
 }
 
-async function fetchOrders(dni, email) {
+async function fetchOrders(uid, email) {
     ordersList.innerHTML = LoaderManager.getHTML("Cargando tus pedidos...");
-    
+
     try {
         let orders = [];
 
-        // 1. Buscar por DNI (Prioridad)
-        if (dni) {
-            const qDni = query(
+        // 1. Pedidos hechos con esta cuenta. Ya no se busca por DNI: el DNI lo
+        // carga el propio usuario y las reglas no dejan ver pedidos ajenos.
+        if (uid) {
+            const qUid = query(
                 collection(db, "ordenes"),
-                where("cliente.dni", "==", dni),
-                orderBy("timestamp", "desc")
+                where("cliente.uid", "==", uid)
             );
-            const snapDni = await getDocs(qDni);
-            snapDni.forEach(doc => orders.push({ id: doc.id, ...doc.data() }));
+            const snapUid = await getDocs(qUid);
+            snapUid.forEach(doc => orders.push({ id: doc.id, ...doc.data() }));
         }
 
         // 2. Buscar por Email (Seguro)
@@ -468,7 +468,7 @@ async function fetchOrders(dni, email) {
             );
             const snapEmail = await getDocs(qEmail);
             snapEmail.forEach(doc => {
-                // Evitar duplicados si ya lo encontramos por DNI
+                // Evitar duplicados si ya lo encontramos por la cuenta
                 if (!orders.find(o => o.id === doc.id)) {
                     orders.push({ id: doc.id, ...doc.data() });
                 }

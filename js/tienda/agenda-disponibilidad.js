@@ -1,5 +1,5 @@
 import { db } from '../firebase-config.js';
-import { doc, getDoc, getDocs, collection, query, where } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 // Lógica compartida de disponibilidad de retiro (agenda):
 // la usan el checkout, la página de producto y el drawer del carrito.
@@ -99,24 +99,13 @@ export async function computeAgendaMeta(items, agendaConfig) {
 }
 
 // Cuenta unidades ya pedidas por día (solo productos con agenda) para colorear el calendario.
+// Se calcula en el servidor (función ocupacionAgenda): las reglas de Firestore
+// no dejan que el navegador de un cliente lea las órdenes de otros.
 export async function fetchOrderCounts() {
-    const agendaSnap = await getDocs(query(collection(db, 'productos'), where('requiereAgenda', '==', true)));
-    const agendaIds = new Set(agendaSnap.docs.map(d => d.id));
-
-    const orderCountByDate = {};
-    const ordersSnap = await getDocs(collection(db, "ordenes"));
-    ordersSnap.docs.forEach(d => {
-        const data = d.data();
-        if (data.estado === 'cancelado') return;
-        const iso = data.fechaISO || parseHorarioToISO(data.horario);
-        if (iso) {
-            const totalItems = (data.items || [])
-                .filter(it => agendaIds.has(it.id))
-                .reduce((s, it) => s + (it.qty || 1), 0);
-            if (totalItems > 0) orderCountByDate[iso] = (orderCountByDate[iso] || 0) + totalItems;
-        }
-    });
-    return { orderCountByDate, agendaIds };
+    const res = await fetch('https://us-central1-corcega-loyalty-club.cloudfunctions.net/ocupacionAgenda');
+    if (!res.ok) throw new Error(`ocupacionAgenda respondió ${res.status}`);
+    const data = await res.json();
+    return { orderCountByDate: data.orderCountByDate || {}, agendaIds: new Set(data.agendaIds || []) };
 }
 
 // ¿Se puede elegir esta fecha con las reglas actuales? (para revalidar una fecha guardada)

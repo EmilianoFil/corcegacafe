@@ -1919,6 +1919,50 @@ exports.getPublicOrder = onRequest(async (req, res) => {
   });
 });
 
+/**
+ * Ocupación de la agenda: unidades ya pedidas por día (solo productos con
+ * agenda), para colorear el calendario de la tienda y el checkout.
+ * Antes el navegador del cliente leía TODAS las órdenes para calcular esto;
+ * ahora las reglas de Firestore no lo permiten y se calcula acá, sin datos
+ * personales. Solo devuelve fechas desde ayer en adelante.
+ */
+exports.ocupacionAgenda = onRequest(async (req, res) => {
+  corsHandler(req, res, async () => {
+    try {
+      const db = admin.firestore();
+      const agendaSnap = await db.collection("productos").where("requiereAgenda", "==", true).get();
+      const agendaIds = new Set(agendaSnap.docs.map((d) => d.id));
+
+      const ayer = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+      const parseHorario = (h) => {
+        const m = String(h || "").match(/(\d{1,2})\/(\d{2})\/(\d{4})/);
+        return m ? `${m[3]}-${m[2]}-${m[1].padStart(2, "0")}` : null;
+      };
+
+      const orderCountByDate = {};
+      if (agendaIds.size > 0) {
+        const ordersSnap = await db.collection("ordenes").get();
+        ordersSnap.docs.forEach((d) => {
+          const data = d.data();
+          if (data.estado === "cancelado") return;
+          const iso = data.fechaISO || parseHorario(data.horario);
+          if (!iso || iso < ayer) return;
+          const totalItems = (data.items || [])
+            .filter((it) => agendaIds.has(it.id))
+            .reduce((s, it) => s + (it.qty || 1), 0);
+          if (totalItems > 0) orderCountByDate[iso] = (orderCountByDate[iso] || 0) + totalItems;
+        });
+      }
+
+      res.set("Cache-Control", "public, max-age=60");
+      res.status(200).send({ orderCountByDate, agendaIds: [...agendaIds] });
+    } catch (error) {
+      console.error("ocupacionAgenda:", error);
+      res.status(500).send({ error: "Error interno" });
+    }
+  });
+});
+
 exports.enviarMailRecupero = onRequest(
   { region: "us-central1", secrets: [emailUser, emailPass, zeptoFunctions.zeptoToken] },
   (req, res) => {
