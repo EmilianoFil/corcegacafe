@@ -11,15 +11,15 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
-  /* Página oculta del admin (no está en el menú): sellos día a día de un cliente.
-     Mismo sistema visual que el admin v3: grafito + lima. */
+  /* Página oculta del admin (no está en el menú): sellos del club, en general
+     o de un cliente, día a día y por turnos. Mismo sistema visual que el
+     admin v3: grafito + lima. */
   :root {
     --bg: #F8FAFC; --surface: #fff; --surface-2: #F1F5F9;
     --ink: #0F172A; --ink-2: #334155; --muted: #64748B;
     --line: #E2E8F0; --line-2: #CBD5E1;
     --grafito: #1F2937;
     --lime: #BEF264; --lime-soft: #ECFCCB; --lime-strong: #84CC16; --lime-ink: #3F6212;
-    --bar: #4D7C0F; --bar-hover: #3F6212;
     --heat-0: #EEF2F6; --heat-1: #D9F99D; --heat-2: #A3E635; --heat-3: #65A30D; --heat-4: #3F6212;
     --warn: #B45309; --warn-soft: #FEF3C7; --err: #B91C1C; --err-soft: #FEE2E2;
     --radius: 16px;
@@ -27,9 +27,10 @@
     --focus: 0 0 0 3px #ECFCCB, 0 0 0 4px rgba(132, 204, 22, .55);
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.45; }
   a { color: inherit; }
-  button, input { font: inherit; color: inherit; }
+  button, input, select { font: inherit; color: inherit; }
   :focus-visible { outline: none; box-shadow: var(--focus); }
 
   .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: rgba(248, 250, 252, .9); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
@@ -40,11 +41,13 @@
   .topbar .who { color: var(--muted); font-size: 12px; }
   .btn-ghost { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); text-decoration: none; font-size: 13px; font-weight: 600; cursor: pointer; }
   .btn-ghost:hover { border-color: var(--line-2); }
+  .btn-link { border: none; background: none; padding: 0; color: var(--lime-ink); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 
-  main { max-width: 1120px; margin: 0 auto; padding: 24px 24px 64px; }
+  main { max-width: 1160px; margin: 0 auto; padding: 24px 24px 64px; }
 
   /* Buscador */
-  .search { position: relative; max-width: 560px; }
+  .search-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+  .search { position: relative; flex: 1; max-width: 560px; min-width: 260px; }
   .search label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
   .search input { width: 100%; padding: 12px 14px 12px 40px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface); font-size: 15px; }
   .search .ico { position: absolute; left: 14px; top: 37px; width: 16px; height: 16px; color: var(--muted); }
@@ -58,12 +61,11 @@
   .state strong { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
   .state.err strong { color: var(--err); }
 
-  /* Cliente */
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; }
-  .client { margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px 32px; }
-  .client h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; }
-  .client .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
-  .client .meta b { color: var(--ink-2); font-weight: 600; }
+  .head { margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px 32px; }
+  .head h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; }
+  .head .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .head .meta b { color: var(--ink-2); font-weight: 600; }
   .stamps { display: flex; gap: 6px; align-items: center; }
   .stamp { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-2); }
   .stamp.on { background: var(--lime-strong); border-color: var(--lime-strong); }
@@ -72,14 +74,12 @@
   .tag { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
   .tag.lime { background: var(--lime-soft); color: var(--lime-ink); }
 
-  /* Filtros */
   .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 24px 0 12px; }
-  .seg { display: inline-flex; padding: 3px; background: var(--surface-2); border-radius: 10px; }
+  .seg { display: inline-flex; padding: 3px; background: var(--surface-2); border-radius: 10px; flex-wrap: wrap; }
   .seg button { border: none; background: none; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; }
   .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
   .filters .note { color: var(--muted); font-size: 12px; }
 
-  /* KPIs */
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
   .kpi { padding: 16px; }
   .kpi .k-label { font-size: 12px; color: var(--muted); font-weight: 500; }
@@ -90,39 +90,72 @@
 
   .section-title { font-size: 15px; font-weight: 700; margin: 0 0 2px; }
   .section-sub { font-size: 12px; color: var(--muted); margin: 0 0 16px; }
+  .section-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
   .mt { margin-top: 12px; }
   .chart-box { position: relative; height: 220px; }
+  .chart-box.tall { height: 260px; }
 
   /* Calendario de calor */
   .heat-wrap { overflow-x: auto; padding-bottom: 6px; }
   .heat { display: grid; grid-auto-flow: column; grid-template-rows: 16px repeat(7, 14px); gap: 3px; width: max-content; }
   .heat .mlabel { font-size: 10px; color: var(--muted); white-space: nowrap; width: 14px; overflow: visible; }
   .heat .dlabel { font-size: 10px; color: var(--muted); line-height: 14px; padding-right: 6px; }
-  .heat .cell { width: 14px; height: 14px; border-radius: 3px; background: var(--heat-0); }
-  .heat .cell.l1 { background: var(--heat-1); }
-  .heat .cell.l2 { background: var(--heat-2); }
-  .heat .cell.l3 { background: var(--heat-3); }
-  .heat .cell.l4 { background: var(--heat-4); }
-  .heat .cell.out { background: transparent; }
-  .heat .cell.flag { box-shadow: inset 0 0 0 2px var(--warn); }
-  .heat .cell:not(.out):hover { outline: 2px solid var(--grafito); outline-offset: 1px; }
-  .heat-legend { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); margin-top: 10px; }
-  .heat-legend .cell { width: 12px; height: 12px; border-radius: 3px; }
+  .cell { width: 14px; height: 14px; border-radius: 3px; background: var(--heat-0); }
+  .cell.l1 { background: var(--heat-1); } .cell.l2 { background: var(--heat-2); } .cell.l3 { background: var(--heat-3); } .cell.l4 { background: var(--heat-4); }
+  .cell.out { background: transparent; }
+  .cell.flag { box-shadow: inset 0 0 0 2px var(--warn); }
+  .heat .cell:not(.out):hover, .matrix .cell:hover { outline: 2px solid var(--grafito); outline-offset: 1px; }
+  .heat-legend { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); margin-top: 10px; flex-wrap: wrap; }
+  .heat-legend .cell { width: 12px; height: 12px; }
   .heat-legend .gap { width: 14px; }
   .heat-legend .flagbox { width: 12px; height: 12px; border-radius: 3px; background: var(--heat-2); box-shadow: inset 0 0 0 2px var(--warn); }
 
-  .tip { position: fixed; z-index: 50; pointer-events: none; background: var(--grafito); color: #fff; font-size: 12px; padding: 8px 10px; border-radius: 8px; box-shadow: 0 8px 20px rgba(15, 23, 42, .25); max-width: 260px; display: none; }
+  /* Matriz día × hora */
+  .matrix-wrap { overflow-x: auto; }
+  .matrix { display: grid; gap: 3px; width: max-content; }
+  .matrix .cell { width: 30px; height: 24px; border-radius: 4px; }
+  .matrix .hl { font-size: 10px; color: var(--muted); text-align: center; line-height: 16px; }
+  .matrix .dl { font-size: 11px; color: var(--muted); line-height: 24px; padding-right: 8px; }
+  .matrix .band { height: 4px; border-radius: 2px; }
+
+  .tip { position: fixed; z-index: 50; pointer-events: none; background: var(--grafito); color: #fff; font-size: 12px; padding: 8px 10px; border-radius: 8px; box-shadow: 0 8px 20px rgba(15, 23, 42, .25); max-width: 280px; display: none; }
   .tip b { display: block; margin-bottom: 2px; }
 
-  /* Tabla día a día */
+  /* Turnos */
+  .turnos-edit { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+  .turno { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+  .turno .sw { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .turno input { width: 92px; border: none; background: transparent; font-weight: 600; padding: 2px 0; }
+  .turno select { border: 1px solid var(--line); border-radius: 8px; padding: 3px 4px; background: var(--surface-2); font-variant-numeric: tabular-nums; }
+  .turno .x { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; padding: 0 2px; }
+  .turno .x:hover { color: var(--err); }
+  .turnos-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tcard { border: 1px solid var(--line); border-radius: 12px; padding: 14px; position: relative; overflow: hidden; }
+  .tcard::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); }
+  .tcard .t-name { font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+  .tcard .t-range { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .tcard .t-big { font-size: 26px; font-weight: 700; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .tcard .t-big small { font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 4px; }
+  .tcard .t-bar { height: 6px; background: var(--surface-2); border-radius: 3px; margin: 8px 0 10px; overflow: hidden; }
+  .tcard .t-bar span { display: block; height: 100%; background: var(--c); border-radius: 3px; }
+  .tcard dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; font-size: 12px; }
+  .tcard dt { color: var(--muted); }
+  .tcard dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--ink-2); margin-bottom: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+  /* Tablas */
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   td { padding: 9px 10px; border-bottom: 1px solid var(--surface-2); vertical-align: top; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   tr.day-start td { border-top: 1px solid var(--line); }
+  tr.click { cursor: pointer; }
+  tr.click:hover td { background: var(--lime-soft); }
   .day-cell { font-weight: 600; white-space: nowrap; }
-  .day-cell small { display: block; font-weight: 400; color: var(--muted); }
+  .day-cell small, td small { display: block; font-weight: 400; color: var(--muted); }
   .hour { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .gap-min { font-size: 11px; color: var(--warn); font-weight: 600; }
   .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
@@ -135,8 +168,13 @@
   .by { color: var(--muted); font-size: 12px; word-break: break-all; }
   .more { margin-top: 12px; text-align: center; }
   .foot { margin-top: 20px; font-size: 12px; color: var(--muted); line-height: 1.55; }
+  .hbars { display: grid; gap: 8px; }
+  .hbar { display: grid; grid-template-columns: minmax(120px, 220px) 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
+  .hbar .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+  .hbar .tr { height: 10px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+  .hbar .tr span { display: block; height: 100%; background: #4D7C0F; border-radius: 3px; }
+  .hbar .v { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 36px; text-align: right; }
 
-  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .loading { margin-top: 48px; text-align: center; color: var(--muted); }
   .spinner { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--lime-strong); animation: spin .8s linear infinite; margin: 0 auto 10px; }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -147,6 +185,7 @@
     .topbar .who { display: none; }
     .grid2 { grid-template-columns: 1fr; }
     .hide-sm { display: none; }
+    .hbar { grid-template-columns: 110px 1fr auto; }
   }
   @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 </style>
@@ -161,16 +200,19 @@
   </header>
 
   <main>
-    <div class="search">
-      <label for="q">Buscá un cliente por DNI, nombre o mail</label>
-      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="q" type="search" autocomplete="off" placeholder="Ej: 30123456 o María" disabled
-             role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
-      <div class="results" id="results" role="listbox" hidden></div>
+    <div class="search-row">
+      <div class="search">
+        <label for="q">Buscá un cliente por DNI, nombre o mail (o mirá todo el club)</label>
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" type="search" autocomplete="off" placeholder="Ej: 30123456 o María" disabled
+               role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
+        <div class="results" id="results" role="listbox" hidden></div>
+      </div>
+      <button type="button" class="btn-ghost" id="btn-general" hidden>Ver todo el club</button>
     </div>
 
     <div id="view">
-      <div class="loading"><div class="spinner"></div>Cargando clientes…</div>
+      <div class="loading"><div class="spinner"></div>Cargando…</div>
     </div>
   </main>
 
@@ -179,38 +221,47 @@
 <script type="module">
 import { db } from './js/firebase-config.js';
 import { requireAdmin } from './js/admin-guard.js';
-import { collection, getDocs, getDoc, doc, query, where } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { collection, getDocs, getDoc, doc, query, where, orderBy } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 const TZ = 'America/Argentina/Buenos_Aires';
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const DIAS_LARGOS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+// Paleta categórica validada (dataviz), en orden fijo: un color por turno
+const COLORES_TURNO = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100'];
+const BAR = '#4D7C0F', BAR_HOVER = '#3F6212';
 
-// Qué movimientos del registro (colección "logs") cuentan para este historial.
-// "mostrador" = lo que se carga cuando el cliente viene (sirve para los gráficos de día/hora).
+// Qué movimientos del registro (colección "logs") cuentan.
+// "mostrador" = se carga cuando el cliente viene (base de los gráficos de día, hora y turnos).
 const TIPOS = {
-    'sumar_cafecito':                   { label: 'Sello',               cls: 'sello',     sello: 1, mostrador: true },
+    'sumar_cafecito':                    { label: 'Sello',               cls: 'sello',     sello: 1, mostrador: true },
     'registro_manual + cargar_cafecito': { label: 'Alta + sello',        cls: 'sello',     sello: 1, mostrador: true },
-    'invitar_cafecito':                 { label: 'Café de regalo',      cls: 'regalo',    regalo: 1, mostrador: true },
-    'marcar_instagram':                 { label: 'Sello de Instagram',  cls: 'instagram', sello: 1 },
-    'sello_cumpleanios_auto':           { label: 'Sello de cumpleaños', cls: 'cumple' },
-    'deshacer_operacion':               { label: 'Se deshizo',          cls: 'deshacer' },
+    'invitar_cafecito':                  { label: 'Café de regalo',      cls: 'regalo',    regalo: 1, mostrador: true },
+    'marcar_instagram':                  { label: 'Sello de Instagram',  cls: 'instagram', sello: 1 },
+    'sello_cumpleanios_auto':            { label: 'Sello de cumpleaños', cls: 'cumple' },
+    'deshacer_operacion':                { label: 'Se deshizo',          cls: 'deshacer' },
 };
+const ACCIONES_GENERALES = ['sumar_cafecito', 'registro_manual + cargar_cafecito', 'invitar_cafecito', 'marcar_instagram'];
 
 // ── Fechas en hora de Argentina ───────────────────────────────
 const fmtParts = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' });
 const WD = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
 function partes(date) {
     const p = Object.fromEntries(fmtParts.formatToParts(date).map(x => [x.type, x.value]));
-    return { key: `${p.year}-${p.month}-${p.day}`, y: +p.year, m: +p.month, d: +p.day, h: +p.hour, min: +p.minute, wd: WD[p.weekday] };
+    return { key: `${p.year}-${p.month}-${p.day}`, y: +p.year, m: +p.month, d: +p.day, h: +p.hour % 24, min: +p.minute, wd: WD[p.weekday] };
 }
 const keyToDate = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d, 12)); };
 const addDays = (k, n) => { const dt = keyToDate(k); dt.setUTCDate(dt.getUTCDate() + n); return dt.toISOString().slice(0, 10); };
 const wdOfKey = (k) => (keyToDate(k).getUTCDay() + 6) % 7;
 const diffDays = (a, b) => Math.round((keyToDate(b) - keyToDate(a)) / 86400000);
 const fechaLarga = (k) => { const dt = keyToDate(k); return `${DIAS[wdOfKey(k)].toLowerCase()} ${dt.getUTCDate()} ${MESES[dt.getUTCMonth()]} ${dt.getUTCFullYear()}`; };
+const fechaCorta = (k) => { const dt = keyToDate(k); return `${dt.getUTCDate()} ${MESES[dt.getUTCMonth()]}`; };
 const hhmm = (p) => `${String(p.h).padStart(2, '0')}:${String(p.min).padStart(2, '0')}`;
+const h2 = (h) => String(h).padStart(2, '0');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const fmtNum = (n, dec = 0) => n.toLocaleString('es-AR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+const pct = (a, b) => b ? `${fmtNum(a / b * 100)}%` : '—';
 const hoyKey = () => partes(new Date()).key;
 function hace(k) {
     const d = diffDays(k, hoyKey());
@@ -220,26 +271,54 @@ function hace(k) {
     if (d < 730) return `hace ${Math.round(d / 30.4)} meses`;
     return `hace ${Math.round(d / 365)} años`;
 }
+const semanaKey = (k) => addDays(k, -wdOfKey(k));
+const agruparPor = (arr, fn) => arr.reduce((m, x) => { const k = fn(x); (m.get(k) || m.set(k, []).get(k)).push(x); return m; }, new Map());
 
 // ── Estado ────────────────────────────────────────────────────
 const $ = (id) => document.getElementById(id);
-const view = $('view'), input = $('q'), results = $('results'), tip = $('tip');
+const view = $('view'), input = $('q'), results = $('results'), tip = $('tip'), btnGeneral = $('btn-general');
 let clientes = [];
-let actual = null;          // { dni, data, eventos }
-let rango = '365';
+let clientesPorDni = new Map();
+let modo = 'general';       // 'general' | 'cliente'
+let actual = null;          // cliente: { dni, data, eventos }
+let rangoCliente = '365';
+let rangoGeneral = '30';
 let filasVisibles = 60;
+let topModo = 'frecuentes';
+let topVisibles = 15;
+const cacheGeneral = { desde: null, eventos: [] };
 const charts = {};
 const DEMO = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('demo');
 
+// ── Turnos (se guardan en este navegador) ─────────────────────
+const TURNOS_KEY = 'historialSellosTurnos';
+const TURNOS_DEFAULT = [{ nombre: 'Mañana', desde: 8, hasta: 15 }, { nombre: 'Tarde', desde: 15, hasta: 20 }];
+let turnos = (() => {
+    try { const t = JSON.parse(localStorage.getItem(TURNOS_KEY)); if (Array.isArray(t) && t.length) return t.slice(0, 4); } catch (e) {}
+    return TURNOS_DEFAULT.map(t => ({ ...t }));
+})();
+const guardarTurnos = () => { try { localStorage.setItem(TURNOS_KEY, JSON.stringify(turnos)); } catch (e) {} };
+const enTurno = (t, h) => h >= t.desde && h < t.hasta;
+const rangoTurno = (t) => `${h2(t.desde)} a ${h2(t.hasta)} h`;
+
 // ── Datos ─────────────────────────────────────────────────────
+function aEvento(l) {
+    const fecha = l.timestamp?.toDate ? l.timestamp.toDate() : new Date(l.timestamp);
+    const det = String(l.detalles || '');
+    const m = det.match(/^DNI:\s*(\d+)\s*-\s*([^-]*)/) || det.match(/^IG Promo DNI:\s*(\d+)/) || det.match(/sobre DNI\s*(\d+)/);
+    const dni = m ? m[1] : '';
+    return { fecha, p: partes(fecha), accion: l.accion, tipo: TIPOS[l.accion], usuario: l.usuario || '', dni, nombreLog: (m && m[2] || '').trim() };
+}
+const nombreDe = (e) => clientesPorDni.get(e.dni)?.nombre || e.nombreLog || `DNI ${e.dni}`;
+
 async function cargarClientes() {
     if (DEMO) return demoClientes();
     const snap = await getDocs(collection(db, 'clientes'));
     return snap.docs.map(d => ({ dni: d.id, ...d.data() }));
 }
 
-async function cargarEventos(dni) {
-    if (DEMO) return demoEventos(dni);
+async function cargarEventosCliente(dni) {
+    if (DEMO) return demoEventos().filter(e => e.dni === dni);
     const logs = collection(db, 'logs');
     const pref = `DNI: ${dni} - `;
     const [a, b, c] = await Promise.all([
@@ -247,14 +326,25 @@ async function cargarEventos(dni) {
         getDocs(query(logs, where('detalles', '==', `IG Promo DNI: ${dni}`))),
         getDocs(query(logs, where('detalles', '==', `Reversión manual sobre DNI ${dni}`))),
     ]);
-    return [...a.docs, ...b.docs, ...c.docs]
-        .map(d => d.data())
-        .filter(l => TIPOS[l.accion] && l.timestamp)
-        .map(l => {
-            const fecha = l.timestamp.toDate ? l.timestamp.toDate() : new Date(l.timestamp);
-            return { fecha, p: partes(fecha), accion: l.accion, tipo: TIPOS[l.accion], usuario: l.usuario || '' };
-        })
+    return [...a.docs, ...b.docs, ...c.docs].map(d => d.data())
+        .filter(l => TIPOS[l.accion] && l.timestamp).map(aEvento)
         .sort((x, y) => x.fecha - y.fecha);
+}
+
+async function cargarEventosGenerales(desde) {
+    if (cacheGeneral.desde && cacheGeneral.desde <= desde) return cacheGeneral.eventos.filter(e => e.p.key >= desde);
+    let eventos;
+    if (DEMO) eventos = demoEventos();
+    else {
+        const snap = await getDocs(query(collection(db, 'logs'),
+            where('accion', 'in', ACCIONES_GENERALES),
+            where('timestamp', '>=', new Date(keyToDate(desde).getTime() - 86400000)),
+            orderBy('timestamp', 'asc')));
+        eventos = snap.docs.map(d => d.data()).filter(l => l.timestamp).map(aEvento);
+    }
+    cacheGeneral.desde = desde;
+    cacheGeneral.eventos = eventos.filter(e => e.p.key >= desde);
+    return cacheGeneral.eventos;
 }
 
 // ── Buscador ──────────────────────────────────────────────────
@@ -278,7 +368,7 @@ function pintarResultados() {
     input.setAttribute('aria-activedescendant', sel >= 0 ? `opt-${sel}` : '');
 }
 function cerrarResultados() { results.hidden = true; input.setAttribute('aria-expanded', 'false'); }
-input.addEventListener('input', () => buscar(input.value));
+input.addEventListener('input', () => { if (!input.value.trim() && modo === 'cliente') { verGeneral(); return; } buscar(input.value); });
 input.addEventListener('keydown', (e) => {
     if (results.hidden && e.key === 'Enter') { buscar(input.value); }
     if (e.key === 'ArrowDown' && lista.length) { e.preventDefault(); sel = (sel + 1) % lista.length; pintarResultados(); }
@@ -291,12 +381,21 @@ results.addEventListener('mousedown', (e) => {
     if (b) { e.preventDefault(); elegir(lista[+b.dataset.i].dni); }
 });
 input.addEventListener('blur', () => setTimeout(cerrarResultados, 120));
+btnGeneral.addEventListener('click', () => verGeneral());
+
+function setUrl(dni) {
+    const qs = [dni ? `dni=${encodeURIComponent(dni)}` : '', DEMO ? 'demo' : ''].filter(Boolean).join('&');
+    history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
+}
 
 async function elegir(dni, { push = true } = {}) {
     cerrarResultados();
-    const c = clientes.find(x => String(x.dni) === String(dni));
+    modo = 'cliente';
+    btnGeneral.hidden = false;
+    const c = clientesPorDni.get(String(dni));
     input.value = c ? `${c.nombre || ''} · ${c.dni}` : dni;
-    if (push) history.replaceState(null, '', `?dni=${encodeURIComponent(dni)}${DEMO ? '&demo' : ''}`);
+    if (push) setUrl(dni);
+    window.scrollTo({ top: 0 });
     view.innerHTML = '<div class="loading"><div class="spinner"></div>Buscando sus sellos…</div>';
     try {
         let data = c;
@@ -305,7 +404,7 @@ async function elegir(dni, { push = true } = {}) {
             data = s.exists() ? { dni: s.id, ...s.data() } : null;
         }
         if (!data) { estado('No existe un cliente con ese DNI.', 'Revisá el número o buscalo por nombre.', true); return; }
-        const eventos = await cargarEventos(String(dni));
+        const eventos = await cargarEventosCliente(String(dni));
         actual = { dni: String(dni), data, eventos };
         filasVisibles = 60;
         render();
@@ -315,31 +414,211 @@ async function elegir(dni, { push = true } = {}) {
     }
 }
 
+async function verGeneral({ push = true } = {}) {
+    cerrarResultados();
+    modo = 'general';
+    actual = null;
+    btnGeneral.hidden = true;
+    input.value = '';
+    if (push) setUrl('');
+    render();
+}
+
 function estado(titulo, texto, error = false) {
     view.innerHTML = `<div class="state${error ? ' err' : ''}"><strong>${titulo}</strong>${texto}</div>`;
 }
 
-// ── Render ────────────────────────────────────────────────────
-function desdeKey() {
+let renderSeq = 0;
+const render = () => { renderSeq++; return modo === 'cliente' ? renderCliente() : renderGeneral(); };
+
+// ── Cálculos comunes ──────────────────────────────────────────
+function resumenDias(ev) {
+    const porDia = agruparPor(ev, e => e.p.key);
+    const cargasDia = (k) => (porDia.get(k) || []).filter(e => e.tipo.mostrador).length;
+    return { porDia, cargasDia };
+}
+function filtroPeriodoHTML(opciones, actualR, desde) {
+    return `<div class="filters">
+        <div class="seg" role="group" aria-label="Período">
+          ${opciones.map(([v, l]) => `<button type="button" data-r="${v}" aria-pressed="${actualR === v}">${l}</button>`).join('')}
+        </div>
+        <span class="note">Desde el ${fechaLarga(desde)} hasta hoy</span>
+      </div>`;
+}
+
+// ── Vista general ─────────────────────────────────────────────
+async function renderGeneral() {
+    const mio = renderSeq;
+    const desde = addDays(hoyKey(), -(+rangoGeneral - 1));
+    if (!(cacheGeneral.desde && cacheGeneral.desde <= desde)) {
+        view.innerHTML = filtroPeriodoHTML([['7', '7 días'], ['30', '30 días'], ['90', '3 meses'], ['365', '12 meses']], rangoGeneral, desde)
+            + '<div class="loading"><div class="spinner"></div>Juntando los sellos de todo el club…</div>';
+        conectarPeriodo(v => { rangoGeneral = v; topVisibles = 15; });
+    }
+    let ev;
+    try { ev = await cargarEventosGenerales(desde); }
+    catch (err) {
+        console.error(err);
+        estado('No pudimos cargar los sellos del club.', esc(err.message || 'Error desconocido') + '. Probá recargar la página.', true);
+        return;
+    }
+    if (modo !== 'general' || mio !== renderSeq) return;
+
+    const mostrador = ev.filter(e => e.tipo.mostrador);
+    const { porDia, cargasDia } = resumenDias(ev);
+    const diasActivos = [...porDia.keys()].filter(k => cargasDia(k) > 0);
+    const sellos = ev.reduce((s, e) => s + (e.tipo.sello || 0), 0);
+    const regalos = ev.reduce((s, e) => s + (e.tipo.regalo || 0), 0);
+    const clientesUnicos = new Set(mostrador.map(e => e.dni)).size;
+
+    // Por cliente
+    const porCliente = [...agruparPor(mostrador, e => e.dni).entries()].map(([dni, es]) => {
+        const dias = agruparPor(es, e => e.p.key);
+        return {
+            dni, nombre: nombreDe(es[0]), cargas: es.length,
+            regalos: es.filter(e => e.tipo.regalo).length,
+            dias: dias.size,
+            diasFlag: [...dias.values()].filter(a => a.length >= 2).length,
+            ultimo: es.at(-1),
+        };
+    });
+    const conAlerta = porCliente.filter(c => c.diasFlag > 0);
+
+    view.innerHTML = `
+      <section class="card head">
+        <div style="flex:1; min-width:220px">
+          <h2>Todo el club</h2>
+          <div class="meta">Sellos y regalos cargados a todos los clientes. Buscá uno arriba para ver su detalle.</div>
+        </div>
+      </section>
+
+      ${filtroPeriodoHTML([['7', '7 días'], ['30', '30 días'], ['90', '3 meses'], ['365', '12 meses']], rangoGeneral, desde)}
+
+      ${ev.length === 0 ? `<div class="card state" style="margin-top:12px"><strong>No hay sellos cargados en este período.</strong>Probá con un período más largo.</div>` : `
+      <section class="kpis">
+        <div class="card kpi"><div class="k-label">Sellos cargados</div><div class="k-value">${fmtNum(sellos)}</div><div class="k-sub">${fmtNum(regalos)} cafés de regalo</div></div>
+        <div class="card kpi"><div class="k-label">Clientes distintos</div><div class="k-value">${fmtNum(clientesUnicos)}</div><div class="k-sub">vinieron en el período</div></div>
+        <div class="card kpi"><div class="k-label">Promedio por día</div><div class="k-value">${diasActivos.length ? fmtNum(mostrador.length / diasActivos.length, 1) : '—'}</div><div class="k-sub">cargas en ${diasActivos.length} días con movimiento</div></div>
+        <div class="card kpi"><div class="k-label">Día más movido</div><div class="k-value" style="font-size:20px">${diasActivos.length ? (() => { const k = diasActivos.reduce((a, b) => cargasDia(b) > cargasDia(a) ? b : a); return `${fechaCorta(k)} · ${cargasDia(k)}`; })() : '—'}</div><div class="k-sub">cargas en un solo día</div></div>
+        <div class="card kpi${conAlerta.length ? ' warn' : ''}"><div class="k-label">Clientes con 2+ cargas en un día</div><div class="k-value">${conAlerta.length}</div><div class="k-sub">${conAlerta.length ? 'revisalos en el ranking' : 'ninguno, todo normal'}</div></div>
+      </section>
+
+      ${seccionTurnosHTML(true)}
+
+      <section class="card mt">
+        <h3 class="section-title">¿Cuándo hay más movimiento?</h3>
+        <p class="section-sub">Cargas por día de la semana y hora. Más oscuro, más cargas. Las franjas de color de arriba son tus turnos.</p>
+        <div class="matrix-wrap"><div class="matrix" id="matrix"></div></div>
+      </section>
+
+      <section class="card mt">
+        <h3 class="section-title">Día a día</h3>
+        <p class="section-sub">Cada cuadrado es un día; más oscuro, más sellos y regalos cargados.</p>
+        <div class="heat-wrap" id="heat-wrap"><div class="heat" id="heat"></div></div>
+        ${leyendaCalor(false)}
+      </section>
+
+      <div class="grid2">
+        <section class="card">
+          <h3 class="section-title">Cargas por hora</h3>
+          <p class="section-sub">Sellos y regalos según la hora</p>
+          <div class="chart-box"><canvas id="c-hora" role="img" aria-label="Cargas por hora del día"></canvas></div>
+        </section>
+        <section class="card">
+          <h3 class="section-title">Evolución</h3>
+          <p class="section-sub">${+rangoGeneral <= 31 ? 'Cargas por día' : +rangoGeneral <= 120 ? 'Cargas por semana' : 'Cargas por mes'}</p>
+          <div class="chart-box"><canvas id="c-evol" role="img" aria-label="Evolución de las cargas"></canvas></div>
+        </section>
+      </div>
+
+      <div class="grid2">
+        <section class="card">
+          <div class="section-head">
+            <div><h3 class="section-title">Clientes</h3><p class="section-sub">Tocá uno para ver su detalle</p></div>
+            <div class="seg" role="group" aria-label="Orden del ranking">
+              <button type="button" data-top="frecuentes" aria-pressed="${topModo === 'frecuentes'}">Más frecuentes</button>
+              <button type="button" data-top="alertas" aria-pressed="${topModo === 'alertas'}">Con 2+ en un día (${conAlerta.length})</button>
+            </div>
+          </div>
+          <div style="overflow-x:auto"><table>
+            <thead><tr><th>Cliente</th><th class="num">Cargas</th><th class="num">Días</th><th class="num">2+ en un día</th><th class="hide-sm">Última</th></tr></thead>
+            <tbody id="top-body"></tbody>
+          </table></div>
+          <div class="more" id="top-more"></div>
+        </section>
+        <section class="card">
+          <h3 class="section-title">¿Quién cargó?</h3>
+          <p class="section-sub">Sellos y regalos según la cuenta del admin que los cargó</p>
+          <div class="hbars" id="quien"></div>
+        </section>
+      </div>
+      `}
+
+      <p class="foot">Los datos salen del registro de actividad del admin, en hora de Argentina. Los turnos que armes quedan guardados en este navegador. Si un sello se deshizo con el botón “Deshacer” del admin nuevo, ese deshacer no queda registrado y el sello puede seguir apareciendo acá.</p>
+    `;
+
+    conectarPeriodo(v => { rangoGeneral = v; topVisibles = 15; });
+    if (!ev.length) return;
+
+    const maxDia = Math.max(1, ...diasActivos.map(cargasDia));
+    pintarCalor(desde, porDia, cargasDia, n => nivelRelativo(n, maxDia), (k, evs) => {
+        const m = evs.filter(e => e.tipo.mostrador);
+        const porT = turnos.map(t => `${esc(t.nombre)}: ${m.filter(e => enTurno(t, e.p.h)).length}`).join(' · ');
+        return `<b>${fechaLarga(k)}</b>${m.length} cargas · ${new Set(m.map(e => e.dni)).size} clientes${m.length ? `<br>${porT}` : ''}`;
+    }, false);
+    pintarMatriz(mostrador);
+    pintarTurnos(mostrador, desde, true);
+    barras('c-hora', ...datosHora(mostrador));
+    pintarEvolucion(mostrador, desde);
+
+    const pintarTop = () => {
+        const filas = (topModo === 'alertas' ? conAlerta.sort((a, b) => b.diasFlag - a.diasFlag || b.cargas - a.cargas) : porCliente.sort((a, b) => b.cargas - a.cargas));
+        $('top-body').innerHTML = filas.slice(0, topVisibles).map(c => `
+          <tr class="click" data-dni="${esc(c.dni)}" tabindex="0">
+            <td><b>${esc(c.nombre)}</b><small>DNI ${esc(c.dni)}</small></td>
+            <td class="num">${c.cargas}${c.regalos ? `<small>${c.regalos} regalo${c.regalos > 1 ? 's' : ''}</small>` : ''}</td>
+            <td class="num">${c.dias}</td>
+            <td class="num">${c.diasFlag ? `<span class="pill flag" style="margin:0">${c.diasFlag}</span>` : '—'}</td>
+            <td class="hide-sm">${hace(c.ultimo.p.key)}<small>${hhmm(c.ultimo.p)}</small></td>
+          </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">Nadie por acá.</td></tr>';
+        $('top-more').innerHTML = filas.length > topVisibles ? `<button type="button" class="btn-ghost" id="btn-top-more">Ver más (${filas.length - topVisibles})</button>` : '';
+        $('btn-top-more')?.addEventListener('click', () => { topVisibles += 30; pintarTop(); });
+    };
+    pintarTop();
+    view.querySelectorAll('[data-top]').forEach(b => b.addEventListener('click', () => {
+        topModo = b.dataset.top; topVisibles = 15;
+        view.querySelectorAll('[data-top]').forEach(x => x.setAttribute('aria-pressed', x === b));
+        pintarTop();
+    }));
+    $('top-body').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-dni]'); if (tr) elegir(tr.dataset.dni); });
+    $('top-body').addEventListener('keydown', (e) => { const tr = e.target.closest('tr[data-dni]'); if (tr && e.key === 'Enter') elegir(tr.dataset.dni); });
+
+    const quien = [...agruparPor(mostrador, e => e.usuario || 'Sin dato').entries()].map(([u, es]) => [u, es.length]).sort((a, b) => b[1] - a[1]);
+    const maxQ = quien[0]?.[1] || 1;
+    $('quien').innerHTML = quien.slice(0, 10).map(([u, n]) => `<div class="hbar"><span class="nm" title="${esc(u)}">${esc(u)}</span><span class="tr"><span style="width:${n / maxQ * 100}%"></span></span><span class="v">${fmtNum(n)}</span></div>`).join('');
+}
+
+function conectarPeriodo(set) {
+    view.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => { set(b.dataset.r); filasVisibles = 60; render(); }));
+}
+
+// ── Vista de un cliente ───────────────────────────────────────
+function desdeCliente() {
     const hoy = hoyKey();
-    if (rango === 'all') {
+    if (rangoCliente === 'all') {
         const primero = actual.eventos[0]?.p.key;
         const creado = actual.data.creado?.toDate ? partes(actual.data.creado.toDate()).key : null;
         return [primero, creado].filter(Boolean).sort()[0] || addDays(hoy, -364);
     }
-    return addDays(hoy, -(+rango - 1));
+    return addDays(hoy, -(+rangoCliente - 1));
 }
 
-function render() {
+function renderCliente() {
     const { dni, data, eventos } = actual;
-    const desde = desdeKey();
+    const desde = desdeCliente();
     const ev = eventos.filter(e => e.p.key >= desde);
     const mostrador = ev.filter(e => e.tipo.mostrador);
-
-    // Agrupar por día
-    const porDia = new Map();
-    ev.forEach(e => { if (!porDia.has(e.p.key)) porDia.set(e.p.key, []); porDia.get(e.p.key).push(e); });
-    const cargasDia = (k) => (porDia.get(k) || []).filter(e => e.tipo.mostrador).length;
+    const { porDia, cargasDia } = resumenDias(ev);
     const diasFlag = [...porDia.keys()].filter(k => cargasDia(k) >= 2);
     const diasVisita = [...porDia.keys()].filter(k => cargasDia(k) > 0).sort();
 
@@ -358,7 +637,7 @@ function render() {
     ].join('');
 
     view.innerHTML = `
-      <section class="card client">
+      <section class="card head">
         <div style="flex:1; min-width:220px">
           <h2>${esc(data.nombre || 'Sin nombre')}</h2>
           <div class="meta">DNI <b>${esc(dni)}</b>${creadoK ? ` · Se registró el <b>${fechaLarga(creadoK)}</b>` : ''}${data.email || data.mail ? ` · ${esc(data.email || data.mail)}` : ''}</div>
@@ -370,12 +649,7 @@ function render() {
         </div>
       </section>
 
-      <div class="filters">
-        <div class="seg" role="group" aria-label="Período">
-          ${[['90', '3 meses'], ['365', '12 meses'], ['all', 'Todo']].map(([v, l]) => `<button type="button" data-r="${v}" aria-pressed="${rango === v}">${l}</button>`).join('')}
-        </div>
-        <span class="note">Desde el ${fechaLarga(desde)}</span>
-      </div>
+      ${filtroPeriodoHTML([['90', '3 meses'], ['365', '12 meses'], ['all', 'Todo']], rangoCliente, desde)}
 
       ${eventos.length === 0 ? `
         <div class="card state" style="margin-top:12px"><strong>No hay sellos registrados para este cliente.</strong>Puede que sus sellos sean anteriores al registro de actividad o que nunca le hayan cargado uno.</div>
@@ -390,10 +664,12 @@ function render() {
 
       <section class="card mt">
         <h3 class="section-title">Día a día</h3>
-        <p class="section-sub">Cada cuadrado es un día; más oscuro, más sellos y regalos cargados ese día.</p>
+        <p class="section-sub">Cada cuadrado es un día; más oscuro, más sellos y regalos cargados ese día. Tocá uno para ir a sus movimientos.</p>
         <div class="heat-wrap" id="heat-wrap"><div class="heat" id="heat"></div></div>
-        <div class="heat-legend" aria-hidden="true">Menos <span class="cell" style="background:var(--heat-0)"></span><span class="cell" style="background:var(--heat-1)"></span><span class="cell" style="background:var(--heat-2)"></span><span class="cell" style="background:var(--heat-3)"></span><span class="cell" style="background:var(--heat-4)"></span> Más <span class="gap"></span><span class="flagbox"></span> 2 o más cargas en el día</div>
+        ${leyendaCalor(true)}
       </section>
+
+      ${seccionTurnosHTML(false)}
 
       <div class="grid2">
         <section class="card">
@@ -402,17 +678,11 @@ function render() {
           <div class="chart-box"><canvas id="c-hora" role="img" aria-label="Cargas por hora del día"></canvas></div>
         </section>
         <section class="card">
-          <h3 class="section-title">¿Qué días viene?</h3>
-          <p class="section-sub">Sellos y regalos cargados según el día de la semana</p>
-          <div class="chart-box"><canvas id="c-dia" role="img" aria-label="Cargas por día de la semana"></canvas></div>
+          <h3 class="section-title">Mes a mes</h3>
+          <p class="section-sub">Sellos y regalos cargados por mes</p>
+          <div class="chart-box"><canvas id="c-mes" role="img" aria-label="Cargas por mes"></canvas></div>
         </section>
       </div>
-
-      <section class="card mt">
-        <h3 class="section-title">Mes a mes</h3>
-        <p class="section-sub">Sellos y regalos cargados por mes</p>
-        <div class="chart-box"><canvas id="c-mes" role="img" aria-label="Cargas por mes"></canvas></div>
-      </section>
 
       <section class="card mt">
         <h3 class="section-title">Todos los movimientos</h3>
@@ -428,17 +698,43 @@ function render() {
       <p class="foot">Los datos salen del registro de actividad del admin, en hora de Argentina. Si un sello se deshizo con el botón “Deshacer” del admin nuevo, ese deshacer no queda registrado y el sello puede seguir apareciendo acá. Por eso el total puede no coincidir exacto con la tarjeta.</p>
     `;
 
-    view.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { rango = b.dataset.r; filasVisibles = 60; render(); }));
+    conectarPeriodo(v => { rangoCliente = v; });
     if (!eventos.length) return;
 
-    pintarCalor(desde, porDia, cargasDia);
-    pintarGraficos(mostrador, desde);
+    pintarCalor(desde, porDia, cargasDia, n => Math.min(n, 4), (k, evs) =>
+        `<b>${fechaLarga(k)}</b>` + (evs.length ? evs.map(x => `${hhmm(x.p)} · ${esc(x.tipo.label)}`).join('<br>') : 'Sin movimientos'), true);
+    pintarTurnos(mostrador, desde, false);
+    barras('c-hora', ...datosHora(mostrador));
+    const meses = mesesDesde(desde);
+    const multiAnio = meses.length > 12 || meses[0][0] !== partes(new Date()).y;
+    barras('c-mes',
+        meses.map(([y, m]) => multiAnio ? `${MESES[m - 1]} ${String(y).slice(2)}` : MESES[m - 1]),
+        meses.map(([y, m]) => mostrador.filter(e => e.p.y === y && e.p.m === m).length),
+        meses.map(([y, m]) => `${MESES[m - 1]} ${y}`));
     pintarTabla(porDia, cargasDia);
 }
 
-function pintarCalor(desde, porDia, cargasDia) {
+// ── Piezas de gráficos ────────────────────────────────────────
+function leyendaCalor(conFlag) {
+    return `<div class="heat-legend" aria-hidden="true">Menos <span class="cell" style="background:var(--heat-0)"></span><span class="cell l1"></span><span class="cell l2"></span><span class="cell l3"></span><span class="cell l4"></span> Más${conFlag ? ' <span class="gap"></span><span class="flagbox"></span> 2 o más cargas en el día' : ''}</div>`;
+}
+function nivelRelativo(n, max) {
+    if (!n) return 0;
+    const r = n / max;
+    return r <= .25 ? 1 : r <= .5 ? 2 : r <= .75 ? 3 : 4;
+}
+
+function moverTip(e, html) {
+    tip.innerHTML = html;
+    tip.style.display = 'block';
+    tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px';
+    tip.style.top = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8) + 'px';
+}
+const ocultarTip = () => { tip.style.display = 'none'; };
+
+function pintarCalor(desde, porDia, cargasDia, nivel, tipHTML, conFlag) {
     const hoy = hoyKey();
-    const inicio = addDays(desde, -wdOfKey(desde)); // arranca en lunes
+    const inicio = addDays(desde, -wdOfKey(desde));
     const heat = $('heat');
     let html = '<span></span>' + DIAS.map((d, i) => `<span class="dlabel">${i % 2 === 0 ? d : ''}</span>`).join('');
     let k = inicio, mesAnterior = -1;
@@ -448,12 +744,11 @@ function pintarCalor(desde, porDia, cargasDia) {
         html += `<span class="mlabel">${mes !== mesAnterior && dt.getUTCDate() <= 7 ? MESES[mes] : ''}</span>`;
         if (dt.getUTCDate() <= 7) mesAnterior = mes;
         for (let i = 0; i < 7; i++) {
-            if (k < desde || k > hoy) { html += '<span class="cell out"></span>'; }
+            if (k < desde || k > hoy) html += '<span class="cell out"></span>';
             else {
                 const n = cargasDia(k);
-                const otros = (porDia.get(k) || []).length - n;
-                const lvl = n === 0 ? '' : ` l${Math.min(n, 4)}`;
-                html += `<span class="cell${lvl}${n >= 2 ? ' flag' : ''}${otros && !n ? ' l1' : ''}" data-k="${k}"></span>`;
+                const lvl = nivel(n) || ((porDia.get(k) || []).length ? 1 : 0);
+                html += `<span class="cell${lvl ? ` l${lvl}` : ''}${conFlag && n >= 2 ? ' flag' : ''}" data-k="${k}"></span>`;
             }
             k = addDays(k, 1);
         }
@@ -461,76 +756,218 @@ function pintarCalor(desde, porDia, cargasDia) {
     heat.innerHTML = html;
     const wrap = $('heat-wrap');
     wrap.scrollLeft = wrap.scrollWidth;
-
     heat.addEventListener('mousemove', (e) => {
         const c = e.target.closest('.cell[data-k]');
-        if (!c) { tip.style.display = 'none'; return; }
-        const evs = porDia.get(c.dataset.k) || [];
-        tip.innerHTML = `<b>${fechaLarga(c.dataset.k)}</b>` + (evs.length
-            ? evs.map(x => `${hhmm(x.p)} · ${esc(x.tipo.label)}`).join('<br>')
-            : 'Sin movimientos');
-        tip.style.display = 'block';
-        const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8);
-        tip.style.left = x + 'px';
-        tip.style.top = (e.clientY + 14) + 'px';
+        if (!c) return ocultarTip();
+        moverTip(e, tipHTML(c.dataset.k, porDia.get(c.dataset.k) || []));
     });
-    heat.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
-    heat.addEventListener('click', (e) => {
+    heat.addEventListener('mouseleave', ocultarTip);
+    if (conFlag) heat.addEventListener('click', (e) => {
         const c = e.target.closest('.cell[data-k]');
-        if (!c) return;
-        const fila = document.querySelector(`tr[data-day="${c.dataset.k}"]`);
+        const fila = c && document.querySelector(`tr[data-day="${c.dataset.k}"]`);
         if (fila) { fila.scrollIntoView({ behavior: 'smooth', block: 'center' }); fila.animate([{ background: '#ECFCCB' }, { background: 'transparent' }], { duration: 1600 }); }
     });
 }
 
-function opcionesBarras(titulos) {
-    return {
-        responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
-        plugins: {
-            legend: { display: false },
-            tooltip: {
-                backgroundColor: '#1F2937', padding: 10, displayColors: false, cornerRadius: 8,
-                titleFont: { family: 'Inter', weight: '600' }, bodyFont: { family: 'Inter' },
-                callbacks: { title: (it) => titulos ? titulos[it[0].dataIndex] : it[0].label, label: (it) => `${it.parsed.y} ${it.parsed.y === 1 ? 'carga' : 'cargas'}` },
-            },
-        },
-        scales: {
-            x: { grid: { display: false }, border: { color: '#CBD5E1' }, ticks: { color: '#64748B', font: { family: 'Inter', size: 11 }, maxRotation: 0, autoSkipPadding: 8 } },
-            y: { beginAtZero: true, grid: { color: '#EEF2F6' }, border: { display: false }, ticks: { color: '#64748B', font: { family: 'Inter', size: 11 }, precision: 0, maxTicksLimit: 5 } },
-        },
-    };
+function rangoHoras(eventos) {
+    const horas = eventos.map(e => e.p.h);
+    const tH = turnos.flatMap(t => [t.desde, t.hasta - 1]);
+    return [Math.min(8, ...horas, ...tH), Math.max(20, ...horas, ...tH)];
 }
+
+function pintarMatriz(mostrador) {
+    const [hMin, hMax] = rangoHoras(mostrador);
+    const hs = Array.from({ length: hMax - hMin + 1 }, (_, i) => hMin + i);
+    const cuenta = {};
+    mostrador.forEach(e => { const k = `${e.p.wd}-${e.p.h}`; cuenta[k] = (cuenta[k] || 0) + 1; });
+    const max = Math.max(1, ...Object.values(cuenta));
+    // Cuántos días de cada tipo hubo con movimiento (para el promedio del tooltip)
+    const diasPorWd = Array(7).fill(0);
+    new Set(mostrador.map(e => e.p.key)).forEach(k => diasPorWd[wdOfKey(k)]++);
+
+    const m = $('matrix');
+    m.style.gridTemplateColumns = `auto repeat(${hs.length}, 30px)`;
+    let html = '<span></span>' + hs.map(h => `<span style="display:grid; gap:2px">${turnos.map((t, i) => `<span class="band" style="background:${enTurno(t, h) ? COLORES_TURNO[i] : 'transparent'}"></span>`).join('')}</span>`).join('');
+    html += '<span></span>' + hs.map(h => `<span class="hl">${h}h</span>`).join('');
+    for (let wd = 0; wd < 7; wd++) {
+        html += `<span class="dl">${DIAS[wd]}</span>`;
+        hs.forEach(h => { const n = cuenta[`${wd}-${h}`] || 0; const l = nivelRelativo(n, max); html += `<span class="cell${l ? ` l${l}` : ''}" data-wd="${wd}" data-h="${h}" data-n="${n}"></span>`; });
+    }
+    m.innerHTML = html;
+    m.addEventListener('mousemove', (e) => {
+        const c = e.target.closest('.cell[data-wd]');
+        if (!c) return ocultarTip();
+        const n = +c.dataset.n, wd = +c.dataset.wd, h = +c.dataset.h;
+        const prom = diasPorWd[wd] ? ` · ${fmtNum(n / diasPorWd[wd], 1)} por ${DIAS_LARGOS[wd].toLowerCase()} abierto` : '';
+        moverTip(e, `<b>${DIAS_LARGOS[wd]}, ${h2(h)}:00 a ${h2(h)}:59</b>${n} ${n === 1 ? 'carga' : 'cargas'}${prom}`);
+    });
+    m.addEventListener('mouseleave', ocultarTip);
+}
+
+const baseTooltip = { backgroundColor: '#1F2937', padding: 10, cornerRadius: 8, titleFont: { family: 'Inter', weight: '600' }, bodyFont: { family: 'Inter' }, boxPadding: 4 };
+const ejes = (apilado = false) => ({
+    x: { stacked: apilado, grid: { display: false }, border: { color: '#CBD5E1' }, ticks: { color: '#64748B', font: { family: 'Inter', size: 11 }, maxRotation: 0, autoSkipPadding: 8 } },
+    y: { stacked: apilado, beginAtZero: true, grid: { color: '#EEF2F6' }, border: { display: false }, ticks: { color: '#64748B', font: { family: 'Inter', size: 11 }, precision: 0, maxTicksLimit: 5 } },
+});
+const plural = (n) => `${fmtNum(n)} ${n === 1 ? 'carga' : 'cargas'}`;
+
 function barras(id, labels, valores, titulos) {
     charts[id]?.destroy();
     charts[id] = new Chart($(id), {
         type: 'bar',
-        data: { labels, datasets: [{ data: valores, backgroundColor: '#4D7C0F', hoverBackgroundColor: '#3F6212', borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 28, categoryPercentage: .8, barPercentage: .9 }] },
-        options: opcionesBarras(titulos),
+        data: { labels, datasets: [{ data: valores, backgroundColor: BAR, hoverBackgroundColor: BAR_HOVER, borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 28, categoryPercentage: .8, barPercentage: .9 }] },
+        options: {
+            responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+            plugins: { legend: { display: false }, tooltip: { ...baseTooltip, displayColors: false, callbacks: { title: (it) => titulos ? titulos[it[0].dataIndex] : it[0].label, label: (it) => plural(it.parsed.y) } } },
+            scales: ejes(),
+        },
     });
 }
 
-function pintarGraficos(mostrador, desde) {
-    // Por hora: del primer al último horario con datos (mínimo 8 a 20)
-    const horas = mostrador.map(e => e.p.h);
-    const hMin = Math.min(8, ...horas), hMax = Math.max(20, ...horas);
+function datosHora(mostrador) {
+    const [hMin, hMax] = rangoHoras(mostrador);
     const hs = Array.from({ length: hMax - hMin + 1 }, (_, i) => hMin + i);
-    barras('c-hora', hs.map(h => `${h}h`), hs.map(h => horas.filter(x => x === h).length), hs.map(h => `De ${h}:00 a ${h}:59`));
+    return [hs.map(h => `${h}h`), hs.map(h => mostrador.filter(e => e.p.h === h).length), hs.map(h => `De ${h2(h)}:00 a ${h2(h)}:59`)];
+}
 
-    const nombresDia = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
-    barras('c-dia', DIAS, DIAS.map((_, i) => mostrador.filter(e => e.p.wd === i).length), nombresDia);
-
-    // Por mes: todos los meses del período, aunque tengan 0
+function mesesDesde(desde) {
     const meses = [];
     let [y, m] = desde.split('-').map(Number);
     const hoy = partes(new Date());
     while (y < hoy.y || (y === hoy.y && m <= hoy.m)) { meses.push([y, m]); m++; if (m > 12) { m = 1; y++; } }
-    const multiAnio = meses.length > 12 || meses[0][0] !== hoy.y;
-    barras('c-mes',
-        meses.map(([yy, mm]) => multiAnio ? `${MESES[mm - 1]} ${String(yy).slice(2)}` : MESES[mm - 1]),
-        meses.map(([yy, mm]) => mostrador.filter(e => e.p.y === yy && e.p.m === mm).length),
-        meses.map(([yy, mm]) => `${MESES[mm - 1]} ${yy}`));
+    return meses;
 }
 
+// Buckets de tiempo según el largo del período: días, semanas o meses
+function buckets(desde) {
+    const dias = diffDays(desde, hoyKey()) + 1;
+    if (dias <= 31) {
+        const ks = Array.from({ length: dias }, (_, i) => addDays(desde, i));
+        return { keys: ks, keyOf: e => e.p.key, label: k => fechaCorta(k), title: k => fechaLarga(k) };
+    }
+    if (dias <= 120) {
+        const ks = []; for (let k = semanaKey(desde); k <= hoyKey(); k = addDays(k, 7)) ks.push(k);
+        return { keys: ks, keyOf: e => semanaKey(e.p.key), label: k => fechaCorta(k), title: k => `Semana del ${fechaLarga(k)}` };
+    }
+    const ms = mesesDesde(desde).map(([y, m]) => `${y}-${h2(m)}`);
+    return { keys: ms, keyOf: e => `${e.p.y}-${h2(e.p.m)}`, label: k => MESES[+k.slice(5) - 1], title: k => `${MESES[+k.slice(5) - 1]} ${k.slice(0, 4)}` };
+}
+
+function pintarEvolucion(mostrador, desde) {
+    const b = buckets(desde);
+    const cuenta = agruparPor(mostrador, b.keyOf);
+    barras('c-evol', b.keys.map(b.label), b.keys.map(k => (cuenta.get(k) || []).length), b.keys.map(b.title));
+}
+
+// ── Turnos ────────────────────────────────────────────────────
+function seccionTurnosHTML(general) {
+    const opts = (sel, desde, hasta) => Array.from({ length: hasta - desde + 1 }, (_, i) => desde + i).map(h => `<option value="${h}"${h === sel ? ' selected' : ''}>${h2(h)}</option>`).join('');
+    return `
+      <section class="card mt" id="sec-turnos">
+        <div class="section-head">
+          <div>
+            <h3 class="section-title">Comparar turnos</h3>
+            <p class="section-sub">Armá los turnos que quieras (hasta 4) y comparalos. La hora de fin no se incluye: “08 a 15” va de 08:00 a 14:59.</p>
+          </div>
+          <button type="button" class="btn-link" id="t-reset">Volver a Mañana y Tarde</button>
+        </div>
+        <div class="turnos-edit" id="t-edit">
+          ${turnos.map((t, i) => `
+            <span class="turno">
+              <span class="sw" style="background:${COLORES_TURNO[i]}"></span>
+              <input type="text" value="${esc(t.nombre)}" data-i="${i}" data-f="nombre" aria-label="Nombre del turno ${i + 1}" maxlength="16">
+              <select data-i="${i}" data-f="desde" aria-label="Desde">${opts(t.desde, 0, 23)}</select>
+              <span style="color:var(--muted)">a</span>
+              <select data-i="${i}" data-f="hasta" aria-label="Hasta">${opts(t.hasta, 1, 24)}</select>
+              ${turnos.length > 1 ? `<button type="button" class="x" data-del="${i}" aria-label="Quitar turno ${esc(t.nombre)}">×</button>` : ''}
+            </span>`).join('')}
+          ${turnos.length < 4 ? '<button type="button" class="btn-ghost" id="t-add">+ Agregar turno</button>' : ''}
+        </div>
+        <div class="turnos-cards" id="t-cards"></div>
+        <div class="grid2" style="margin-top:0">
+          <div>
+            <h4 class="section-title" style="font-size:13px">Por día de la semana</h4>
+            <div class="legend" id="t-leg1"></div>
+            <div class="chart-box"><canvas id="c-t-dia" role="img" aria-label="Cargas por turno y día de la semana"></canvas></div>
+          </div>
+          <div>
+            <h4 class="section-title" style="font-size:13px">${general ? 'Evolución por turno' : 'Mes a mes por turno'}</h4>
+            <div class="legend" id="t-leg2"></div>
+            <div class="chart-box"><canvas id="c-t-evol" role="img" aria-label="Evolución de las cargas por turno"></canvas></div>
+          </div>
+        </div>
+      </section>`;
+}
+
+function pintarTurnos(mostrador, desde, general) {
+    const sec = $('sec-turnos');
+    const rehacer = async () => { guardarTurnos(); const y = scrollY; await render(); scrollTo(0, y); };
+    sec.querySelectorAll('[data-f]').forEach(el => el.addEventListener('change', () => {
+        const t = turnos[+el.dataset.i], f = el.dataset.f;
+        if (f === 'nombre') t.nombre = el.value.trim() || `Turno ${+el.dataset.i + 1}`;
+        else t[f] = +el.value;
+        if (t.hasta <= t.desde) { if (f === 'desde') t.hasta = Math.min(24, t.desde + 1); else t.desde = Math.max(0, t.hasta - 1); }
+        rehacer();
+    }));
+    sec.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { turnos.splice(+b.dataset.del, 1); rehacer(); }));
+    $('t-add')?.addEventListener('click', () => { const u = turnos.at(-1); const d = Math.min(23, u ? u.hasta : 8); turnos.push({ nombre: `Turno ${turnos.length + 1}`, desde: d, hasta: Math.min(24, d + 4) }); rehacer(); });
+    $('t-reset').addEventListener('click', () => { turnos = TURNOS_DEFAULT.map(t => ({ ...t })); rehacer(); });
+
+    const total = mostrador.length;
+    const diasActivos = new Set(mostrador.map(e => e.p.key)).size;
+    const fuera = mostrador.filter(e => !turnos.some(t => enTurno(t, e.p.h))).length;
+    const datos = turnos.map((t, i) => {
+        const es = mostrador.filter(e => enTurno(t, e.p.h));
+        const porHora = agruparPor(es, e => e.p.h);
+        const pico = [...porHora.entries()].sort((a, b) => b[1].length - a[1].length)[0];
+        const porWd = Array(7).fill(0); es.forEach(e => porWd[e.p.wd]++);
+        const mejorWd = porWd.indexOf(Math.max(...porWd));
+        const dias = new Set(es.map(e => e.p.key)).size;
+        return { t, i, es, n: es.length, pico, porWd, mejorWd, dias, clientes: new Set(es.map(e => e.dni)).size, regalos: es.filter(e => e.tipo.regalo).length };
+    });
+    const maxN = Math.max(1, ...datos.map(d => d.n));
+
+    $('t-cards').innerHTML = datos.map(d => `
+      <div class="tcard" style="--c:${COLORES_TURNO[d.i]}">
+        <div class="t-name"><span>${esc(d.t.nombre)}</span><span class="t-range">${rangoTurno(d.t)}</span></div>
+        <div class="t-big">${fmtNum(d.n)}<small>${pct(d.n, total)} del total</small></div>
+        <div class="t-bar"><span style="width:${d.n / maxN * 100}%"></span></div>
+        <dl>
+          ${general ? `<dt>Promedio por día</dt><dd>${diasActivos ? fmtNum(d.n / diasActivos, 1) : '—'}</dd><dt>Clientes distintos</dt><dd>${fmtNum(d.clientes)}</dd>` : `<dt>Días que vino</dt><dd>${d.dias}</dd>`}
+          <dt>Cafés de regalo</dt><dd>${fmtNum(d.regalos)}</dd>
+          <dt>Hora pico</dt><dd>${d.pico ? `${h2(d.pico[0])}h (${d.pico[1].length})` : '—'}</dd>
+          <dt>Día más fuerte</dt><dd>${d.n ? `${DIAS_LARGOS[d.mejorWd]} (${d.porWd[d.mejorWd]})` : '—'}</dd>
+        </dl>
+      </div>`).join('') + (fuera ? `<div class="tcard" style="--c:var(--line-2)"><div class="t-name"><span>Fuera de turno</span></div><div class="t-big">${fmtNum(fuera)}<small>${pct(fuera, total)} del total</small></div><p class="section-sub" style="margin:6px 0 0">Cargas en horarios que no entran en ningún turno.</p></div>` : '');
+
+    const leyenda = datos.map(d => `<span><i style="background:${COLORES_TURNO[d.i]}"></i>${esc(d.t.nombre)} · ${rangoTurno(d.t)}</span>`).join('');
+    $('t-leg1').innerHTML = leyenda;
+    $('t-leg2').innerHTML = leyenda;
+
+    const opcionesMulti = (titulos) => ({
+        responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: false }, tooltip: { ...baseTooltip, callbacks: { title: (it) => titulos ? titulos[it[0].dataIndex] : it[0].label, label: (it) => ` ${it.dataset.label}: ${plural(it.parsed.y)}` } } },
+        scales: ejes(),
+    });
+
+    charts['c-t-dia']?.destroy();
+    charts['c-t-dia'] = new Chart($('c-t-dia'), {
+        type: 'bar',
+        data: { labels: DIAS, datasets: datos.map(d => ({ label: d.t.nombre, data: d.porWd, backgroundColor: COLORES_TURNO[d.i], borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', borderColor: '#fff', borderWidth: { left: 1, right: 1 }, maxBarThickness: 22, categoryPercentage: .8, barPercentage: .95 })) },
+        options: opcionesMulti(DIAS_LARGOS),
+    });
+
+    const b = general ? buckets(desde) : (() => { const ms = mesesDesde(desde).map(([y, m]) => `${y}-${h2(m)}`); return { keys: ms, keyOf: e => `${e.p.y}-${h2(e.p.m)}`, label: k => MESES[+k.slice(5) - 1], title: k => `${MESES[+k.slice(5) - 1]} ${k.slice(0, 4)}` }; })();
+    charts['c-t-evol']?.destroy();
+    charts['c-t-evol'] = new Chart($('c-t-evol'), {
+        type: 'line',
+        data: { labels: b.keys.map(b.label), datasets: datos.map(d => { const c = agruparPor(d.es, b.keyOf); return { label: d.t.nombre, data: b.keys.map(k => (c.get(k) || []).length), borderColor: COLORES_TURNO[d.i], backgroundColor: COLORES_TURNO[d.i], borderWidth: 2, pointRadius: b.keys.length > 40 ? 0 : 3, pointHoverRadius: 5, pointBorderColor: '#fff', pointBorderWidth: 1.5, tension: .25 }; }) },
+        options: opcionesMulti(b.keys.map(b.title)),
+    });
+}
+
+// ── Tabla día a día (cliente) ─────────────────────────────────
 function pintarTabla(porDia, cargasDia) {
     const dias = [...porDia.keys()].sort().reverse();
     let filas = 0, html = '';
@@ -541,9 +978,10 @@ function pintarTabla(porDia, cargasDia) {
         evs.forEach((e, i) => {
             const siguiente = evs[i + 1];
             const min = siguiente && e.tipo.mostrador && siguiente.tipo.mostrador ? Math.round((e.fecha - siguiente.fecha) / 60000) : null;
+            const turno = turnos.find(t => enTurno(t, e.p.h));
             html += `<tr${i === 0 ? ` class="day-start" data-day="${k}"` : ''}>
               <td class="day-cell">${i === 0 ? `${fechaLarga(k)}${flag ? '<span class="pill flag">2+ en el día</span>' : ''}<small>${hace(k)}</small>` : ''}</td>
-              <td class="hour">${hhmm(e.p)}${min !== null ? `<div class="gap-min">${min < 60 ? `${min} min después del anterior` : ''}</div>` : ''}</td>
+              <td class="hour">${hhmm(e.p)}${turno ? `<small>${esc(turno.nombre)}</small>` : ''}${min !== null && min < 60 ? `<div class="gap-min">${min} min después del anterior</div>` : ''}</td>
               <td><span class="pill ${e.tipo.cls}">${esc(e.tipo.label)}</span></td>
               <td class="by hide-sm">${esc(e.usuario)}</td>
             </tr>`;
@@ -561,6 +999,7 @@ async function iniciar(email) {
     $('who').textContent = email || '';
     try {
         clientes = await cargarClientes();
+        clientesPorDni = new Map(clientes.map(c => [String(c.dni), c]));
     } catch (err) {
         console.error(err);
         estado('No pudimos cargar los clientes.', 'Probá recargar la página.', true);
@@ -569,7 +1008,7 @@ async function iniciar(email) {
     input.disabled = false;
     const dni = new URLSearchParams(location.search).get('dni');
     if (dni) elegir(dni.replace(/\D/g, ''), { push: false });
-    else { estado('Buscá un cliente', 'para ver qué día y a qué hora le cargaron cada sello.'); input.focus(); }
+    else verGeneral({ push: false });
 }
 
 if (DEMO) iniciar('modo demo');
@@ -581,34 +1020,38 @@ else {
 
 // ── Datos de prueba (solo en localhost con ?demo) ─────────────
 function demoClientes() {
-    return [
-        { dni: '30111222', nombre: 'María González', email: 'maria@ejemplo.com', cafes: 5, cafes_acumulados_total: 61, cafecitos_invitados: 7, sigue_instagram: true, creado: { toDate: () => new Date('2025-02-10T15:00:00-03:00') } },
-        { dni: '28999000', nombre: 'Juan Pérez', email: 'juan@ejemplo.com', cafes: 8, cafe_disponible: true, cafes_acumulados_total: 16, cafecitos_invitados: 1, creado: { toDate: () => new Date('2026-06-01T10:00:00-03:00') } },
-        { dni: '40123123', nombre: 'Lucía Fernández', email: '', cafes: 0, cafes_acumulados_total: 0, cafecitos_invitados: 0 },
-    ];
+    const nombres = ['María González', 'Juan Pérez', 'Lucía Fernández', 'Martín López', 'Sofía Díaz', 'Pedro Gómez', 'Valentina Ruiz', 'Tomás Sánchez', 'Camila Torres', 'Joaquín Romero', 'Julieta Álvarez', 'Nicolás Benítez', 'Florencia Acosta', 'Santiago Medina', 'Agustina Herrera', 'Facundo Castro', 'Micaela Vega', 'Lautaro Molina', 'Paula Ortiz', 'Federico Silva'];
+    return nombres.map((n, i) => ({ dni: String(30111222 + i * 7919), nombre: n, email: `${norm(n.split(' ')[0])}@ejemplo.com`, cafes: (i * 3) % 9, cafes_acumulados_total: 10 + i * 4, cafecitos_invitados: i % 5, sigue_instagram: i % 3 === 0, creado: { toDate: () => new Date(Date.now() - (400 + i * 20) * 86400000) } }));
 }
-function demoEventos(dni) {
-    if (dni === '40123123') return [];
-    let seed = Number(dni) % 997;
+let _demo;
+function demoEventos() {
+    if (_demo) return _demo;
+    let seed = 42;
     const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const cs = demoClientes();
     const out = [], ahora = Date.now();
-    let cont = 0;
-    for (let d = 600; d >= 0; d--) {
-        const fecha = new Date(ahora - d * 86400000);
-        const wd = (fecha.getDay() + 6) % 7;
-        const prob = wd === 0 ? 0 : (wd >= 5 ? 0.45 : 0.25);
-        if (rnd() < prob) {
-            const h = rnd() < 0.6 ? 8 + Math.floor(rnd() * 3) : 15 + Math.floor(rnd() * 4);
-            fecha.setHours(h, Math.floor(rnd() * 60), 0, 0);
-            cont++;
-            const accion = cont % 9 === 0 ? 'invitar_cafecito' : 'sumar_cafecito';
-            out.push({ fecha: new Date(fecha), accion, usuario: rnd() < 0.5 ? 'caja@corcegacafe.com.ar' : 'emi@ejemplo.com' });
-            if (rnd() < 0.04) out.push({ fecha: new Date(fecha.getTime() + 4 * 60000), accion: 'sumar_cafecito', usuario: 'caja@corcegacafe.com.ar' });
-            if (rnd() < 0.01) out.push({ fecha: new Date(fecha.getTime() + 60000), accion: 'marcar_instagram', usuario: 'caja@corcegacafe.com.ar' });
+    cs.forEach((c, ci) => {
+        if (ci === 2) return; // Lucía: sin movimientos
+        const frec = 0.08 + rnd() * 0.3, maniana = rnd();
+        let cont = 0;
+        for (let d = 500; d >= 0; d--) {
+            const fecha = new Date(ahora - d * 86400000);
+            const wd = (fecha.getDay() + 6) % 7;
+            if (wd === 0) continue; // lunes cerrado
+            if (rnd() < frec * (wd >= 5 ? 1.5 : 1)) {
+                const h = rnd() < maniana ? 8 + Math.floor(rnd() * 7) : 15 + Math.floor(rnd() * 5);
+                fecha.setHours(h, Math.floor(rnd() * 60), 0, 0);
+                if (fecha > ahora) continue;
+                cont++;
+                const accion = cont % 9 === 0 ? 'invitar_cafecito' : 'sumar_cafecito';
+                const usuario = h < 15 ? 'caja.manana@corcegacafe.com.ar' : 'caja.tarde@corcegacafe.com.ar';
+                out.push({ fecha: new Date(fecha), accion, usuario, dni: c.dni, nombreLog: c.nombre });
+                if (rnd() < 0.03) out.push({ fecha: new Date(fecha.getTime() + 4 * 60000), accion: 'sumar_cafecito', usuario, dni: c.dni, nombreLog: c.nombre });
+            }
         }
-    }
-    out.push({ fecha: new Date(ahora - 200 * 86400000), accion: 'sello_cumpleanios_auto', usuario: 'Cron_Cumpleaños' });
-    return out.map(e => ({ ...e, p: partes(e.fecha), tipo: TIPOS[e.accion] })).sort((a, b) => a.fecha - b.fecha);
+    });
+    _demo = out.map(e => ({ ...e, p: partes(e.fecha), tipo: TIPOS[e.accion] })).sort((a, b) => a.fecha - b.fecha);
+    return _demo;
 }
 </script>
 </body>
