@@ -1232,6 +1232,9 @@ exports.trackClick = onRequest(
 
 const { MercadoPagoConfig, Preference } = require("mercadopago");
 const mpAccessToken = defineSecret("MP_ACCESS_TOKEN");
+// Integrator ID del desarrollador (partner certificado de Mercado Pago). No es secreto ni cambia
+// a quién le llega el cobro (eso lo define el access token); va en el header X-Integrator-Id.
+const MP_INTEGRATOR_ID = "dev_98501cd1f01511f1a1b07661552ec0d0";
 
 exports.crearPreferenciaMP = onRequest(
   { region: "us-central1", secrets: [mpAccessToken] },
@@ -1272,7 +1275,7 @@ exports.crearPreferenciaMP = onRequest(
           return res.status(400).send("Algún producto del pedido no admite Mercado Pago");
         }
 
-        const client = new MercadoPagoConfig({ accessToken: mpAccessToken.value() });
+        const client = new MercadoPagoConfig({ accessToken: mpAccessToken.value(), options: { integratorId: MP_INTEGRATOR_ID } });
         const preference = new Preference(client);
 
         const subtotal = items.reduce((s, i) => s + Number(i.precio) * i.qty, 0);
@@ -1336,7 +1339,7 @@ exports.webhookMP = onRequest(
           logger.info(`Webhook MP: Recibido pago ID ${id}`);
 
           // Consultar el estado del pago en Mercado Pago
-          const client = new MercadoPagoConfig({ accessToken: mpAccessToken.value() });
+          const client = new MercadoPagoConfig({ accessToken: mpAccessToken.value(), options: { integratorId: MP_INTEGRATOR_ID } });
           const payment = new (require("mercadopago").Payment)(client);
           
           const paymentData = await payment.get({ id });
@@ -2293,7 +2296,7 @@ exports.procesarDevolucion = onRequest(
       if (metodoPago === 'mercadopago' && mp_payment_id) {
         try {
           const { MercadoPagoConfig, PaymentRefund } = require("mercadopago");
-          const mpClient = new MercadoPagoConfig({ accessToken: mpAccessToken.value() });
+          const mpClient = new MercadoPagoConfig({ accessToken: mpAccessToken.value(), options: { integratorId: MP_INTEGRATOR_ID } });
           const refundClient = new PaymentRefund(mpClient);
           await refundClient.create({ payment_id: String(mp_payment_id), body: {} });
           reembolsoEstado = 'procesado';
