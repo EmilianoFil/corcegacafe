@@ -1437,7 +1437,9 @@ export async function guardarConfigStore() {
     }
 
     try {
-        await setDoc(doc(db, "configuracion", "tienda"), configData);
+        // merge: el doc también guarda flags que no están en este formulario
+        // (mails.bienvenidaHabilitado, cupones, carritoAbandonado…): sin merge se borraban.
+        await setDoc(doc(db, "configuracion", "tienda"), configData, { merge: true });
         if (plan.cambios.length > 0) {
             await aplicarAsignacionPagos(plan.cambios);
             await cargarProductosParaConfig();
