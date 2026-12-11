@@ -87,6 +87,10 @@
 .rt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0 14px; }
 
 .rt-guardar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin: 0 0 16px; }
+/* El transform de .section-content.active (animación de entrada del admin) haría que
+   position:fixed se mida desde la sección y no desde la ventana: acá no hace falta. */
+#retiros-config.section-content { transform: none !important; }
+
 /* Con cambios sin guardar: barra fija pegada abajo de todo del panel derecho.
    left/width los pone admin-retiro.js para que ocupe justo el ancho de <main>. */
 .rt-guardar.rt-guardar-pendiente {
