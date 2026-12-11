@@ -65,14 +65,14 @@ function montar() {
             </div>
         </div>
 
-        <aside class="in-previa" aria-label="Vista previa">
+        <div class="in-previa" role="region" aria-label="Vista previa">
             <div class="in-previa-cab">
                 <span>Vista previa</span>
                 <a href="https://corcegacafe.com.ar/inicio-nuevo" target="_blank" rel="noopener">Abrir ↗</a>
             </div>
             <div class="in-telefono"><iframe id="in-iframe" title="Vista previa del inicio" src="inicio-nuevo.html?previa=1" loading="lazy"></iframe></div>
             <p class="in-desc in-centro">Muestra los cambios al instante, antes de guardar.</p>
-        </aside>
+        </div>
     </div>`;
     enlazar();
 }

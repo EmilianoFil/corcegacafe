@@ -127,6 +127,19 @@
               "value": "frame-ancestors 'none'"
             }
           ]
+        },
+        {
+          "source": "/inicio-nuevo.html",
+          "headers": [
+            {
+              "key": "X-Frame-Options",
+              "value": "SAMEORIGIN"
+            },
+            {
+              "key": "Content-Security-Policy",
+              "value": "frame-ancestors 'self'"
+            }
+          ]
         }
       ]
     },
