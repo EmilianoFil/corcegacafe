@@ -50,6 +50,12 @@
     .aviso[hidden] { display: none; }
     a.aviso::after { content: ' →'; }
 
+    /* Fondo con dibujos (el del index de siempre); se prende/apaga desde el admin */
+    body.con-dibujos::before {
+        content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+        background: url('css/img/wallpaper.webp') center / 600px repeat; opacity: .75;
+    }
+
     /* ── Portada ── */
     .portada {
         position: relative; overflow: hidden; color: var(--white); text-align: center;
@@ -63,8 +69,9 @@
         background: url('css/img/wallpaper.webp') center / 520px repeat; opacity: .07; filter: invert(1);
     }
     .portada > * { position: relative; }
-    .caballo { width: 34px; height: auto; display: block; margin: 0 auto 10px; opacity: .95; }
-    .marca { width: 150px; max-width: 55%; height: auto; display: block; margin: 0 auto; }
+    .logo { display: flex; align-items: center; justify-content: center; gap: 12px; }
+    .caballo { width: 40px; height: auto; display: block; flex: none; }
+    .marca { width: 150px; max-width: 50vw; height: auto; display: block; }
     /* Carteles de estado: el café (según horario) y uno libre (ej. "Tienda online 24 hs") */
     .estados { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 14px; min-height: 30px; }
     .estado {
@@ -115,6 +122,16 @@
     .boton.oscuro .flecha { opacity: .7; }
     .boton.contorno { background: transparent; box-shadow: none; border: 1.5px solid var(--line); }
     .boton.contorno .ico { background: var(--white); }
+    /* Link simple: texto con ícono, sin tarjeta (ej. Instagram) */
+    .boton.texto { background: none; box-shadow: none; min-height: 48px; padding: 8px; justify-content: center; gap: 8px; color: var(--dark); }
+    .boton.texto .ico { width: auto; height: auto; background: none; }
+    .boton.texto .ico svg { width: 20px; height: 20px; }
+    .boton.texto .txt { flex: none; flex-direction: row; align-items: baseline; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .boton.texto .txt b { font-size: .92rem; font-weight: 600; }
+    .boton.texto .flecha, .boton.texto .etiqueta { display: none; }
+    .con-dibujos .boton.texto { background: rgba(251, 247, 240, .92); border-radius: 999px; align-self: center; padding: 8px 18px; }
+    .con-dibujos .botones li:has(> .texto) { display: flex; justify-content: center; }
+    @media (hover: hover) { .boton.texto:hover { transform: none; box-shadow: none; text-decoration: underline; } }
 
     .etiqueta {
         position: absolute; top: -9px; right: 14px; padding: 4px 10px; border-radius: 999px;
@@ -177,6 +194,7 @@
     @media (min-width: 720px) {
         .portada { padding-top: 30px; padding-bottom: 72px; border-radius: 0 0 40px 40px; }
         .marca { width: 180px; }
+        .caballo { width: 48px; }
         main { margin-top: -48px; }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -186,6 +204,7 @@
 <script>
     // Métricas (no en la vista previa del admin)
     window.ES_PREVIA = new URLSearchParams(location.search).has('previa');
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
     if (!window.ES_PREVIA) {
         (function (c, l, a, r, i, t, y) {
             c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
@@ -205,9 +224,11 @@
 <a class="aviso" id="aviso" hidden></a>
 
 <header class="portada">
-    <img class="caballo" src="css/img/Corcega_Logo_Blanco.png" alt="" width="58" height="68">
     <h1 class="sr">Córcega Café — Café de especialidad en Caballito, Buenos Aires</h1>
-    <img class="marca" src="css/img/Corcega_Logo_Letras_Blanco.png" alt="Córcega Café" width="190" height="55">
+    <div class="logo">
+        <img class="caballo" src="css/img/Corcega_Logo_Blanco.png" alt="" width="40" height="47">
+        <img class="marca" src="css/img/Corcega_Logo_Letras_Blanco.png" alt="Córcega Café" width="150" height="44">
+    </div>
     <div class="estados">
         <div class="estado" id="estado" role="status"></div>
         <a class="estado abierto" id="estado-extra" hidden></a>
@@ -238,7 +259,7 @@
 <script type="module">
 import { db } from './js/firebase-config.js';
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-import { INICIO_DEFAULT, normalizar, botonesVisibles, estadoLocal, textoHorario, urlSegura, iconoSVG } from './js/sitio/inicio-config.js?v=3';
+import { INICIO_DEFAULT, normalizar, botonesVisibles, estadoLocal, textoHorario, urlSegura, iconoSVG } from './js/sitio/inicio-config.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -265,6 +286,8 @@ function render() {
     a.hidden = !(cfg.aviso.visible && cfg.aviso.texto);
     a.textContent = cfg.aviso.texto;
     if (cfg.aviso.url) a.href = cfg.aviso.url; else a.removeAttribute('href');
+
+    document.body.classList.toggle('con-dibujos', cfg.fondoDibujos);
 
     // Carteles de estado y horario del local
     renderEstado();

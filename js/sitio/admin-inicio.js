@@ -7,7 +7,7 @@ import { doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/fi
 import {
     INICIO_DEFAULT, ESTILOS, COLORES_ETIQUETA, LINKS, ICONOS, DIAS,
     normalizar, urlSegura, nuevoId, botonesVisibles, ahoraAR, iconoSVG,
-} from './inicio-config.js?v=3';
+} from './inicio-config.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,6 +33,13 @@ function montar() {
                 </div>
                 <ol class="in-lista" id="in-lista"></ol>
                 <button type="button" class="in-agregar" id="in-agregar">+ Agregar botón</button>
+            </div>
+
+            <div class="card in-card">
+                <div class="in-fila">
+                    <div class="in-fila-txt"><h4>Fondo con dibujos</h4><p class="in-desc">Los caballitos del inicio de siempre, detrás de los botones. Apagado queda liso.</p></div>
+                    ${switchHTML('id="in-fondo-on"', 'Fondo con dibujos')}
+                </div>
             </div>
 
             <div class="card in-card">
@@ -176,6 +183,7 @@ function renderLista(enfocar) {
 }
 
 function renderOtros() {
+    $('in-fondo-on').checked = cfg.fondoDibujos;
     $('in-aviso-on').checked = cfg.aviso.visible;
     $('in-aviso-texto').value = cfg.aviso.texto;
     $('in-aviso-url').value = cfg.aviso.url;
@@ -363,6 +371,8 @@ function enlazar() {
         renderLista({ id: b.id, sel: '[data-campo="texto"]' });
         cambio();
     };
+
+    $('in-fondo-on').onchange = (e) => { cfg.fondoDibujos = e.target.checked; cambio(); };
 
     // Aviso
     $('in-aviso-on').onchange = (e) => { cfg.aviso.visible = e.target.checked; $('in-aviso-campos').hidden = !e.target.checked; cambio(); };

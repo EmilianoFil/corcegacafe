@@ -7,6 +7,7 @@ export const ESTILOS = [
     ['normal', 'Normal'],
     ['oscuro', 'Oscuro'],
     ['contorno', 'Contorno'],
+    ['texto', 'Link simple'],
 ];
 
 export const COLORES_ETIQUETA = [
@@ -57,6 +58,8 @@ export const DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie']
 // Lo que se ve si config/inicio todavía no existe (los botones del index actual)
 export const INICIO_DEFAULT = {
     aviso: { visible: false, texto: '', url: '' },
+    // Fondo con dibujos (el del index de siempre) detrás de los botones
+    fondoDibujos: true,
     // Segundo cartel al lado del estado del café (siempre con punto verde)
     extraEstado: { visible: true, texto: 'Tienda online 24 hs', url: '/tienda' },
     horario: { dias: [2, 3, 4, 5, 6, 0], abre: '08:00', cierra: '20:00' },
@@ -72,7 +75,7 @@ export const INICIO_DEFAULT = {
         { id: 'tienda', texto: 'Tienda Córcega', detalle: 'Tortas, café y merch para llevar', url: '/tienda', icono: 'tienda',
           visible: true, estilo: 'normal', etiqueta: { texto: '', color: 'amarillo', latido: false } },
         { id: 'instagram', texto: 'Seguinos en Instagram', detalle: '@corcegacafe', url: 'https://www.instagram.com/corcegacafe', icono: 'instagram',
-          visible: true, estilo: 'contorno', nuevaPestana: true, etiqueta: { texto: '', color: 'amarillo', latido: false } },
+          visible: true, estilo: 'texto', nuevaPestana: true, etiqueta: { texto: '', color: 'amarillo', latido: false } },
     ],
 };
 
@@ -107,6 +110,7 @@ export function normalizar(datos) {
             texto: texto(d.aviso?.texto, 140),
             url: urlSegura(d.aviso?.url),
         },
+        fondoDibujos: d.fondoDibujos !== false,
         extraEstado: {
             visible: d.extraEstado ? d.extraEstado.visible === true : base.extraEstado.visible,
             texto: texto(d.extraEstado ? d.extraEstado.texto : base.extraEstado.texto, 40),
@@ -124,7 +128,8 @@ export function normalizar(datos) {
             url: texto(b.url, 300),
             icono: iconoValido(String(b.icono ?? '').trim()),
             visible: b.visible !== false,
-            estilo: valorDe(ESTILOS, b.estilo, 'normal'),
+            // Instagram arrancó como "contorno"; ahora va como link simple
+            estilo: b.id === 'instagram' && b.estilo === 'contorno' ? 'texto' : valorDe(ESTILOS, b.estilo, 'normal'),
             nuevaPestana: b.nuevaPestana === true,
             desde: esFecha(b.desde) ? b.desde : '',
             hasta: esFecha(b.hasta) ? b.hasta : '',
