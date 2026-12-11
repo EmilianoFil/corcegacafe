@@ -107,6 +107,8 @@
     animation: in-sube .2s ease-out;
 }
 @keyframes in-sube { from { transform: translateY(100%); } }
+/* La barra vive en el <body> mientras hay cambios: solo se ve dentro de "Inicio del sitio" */
+body:not(:has(#sitio-inicio.active)) > #in-barra { display: none; }
 @media (prefers-reduced-motion: reduce) { .in-guardar.in-pendiente { animation: none; } }
 .in-guardar.in-pendiente #in-estado { color: var(--text-main, #1d1d1d); font-weight: 600; }
 
