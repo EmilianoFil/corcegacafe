@@ -2250,6 +2250,15 @@ function _buildClarusCategoryRows(corcegaCats, clarusCategories, savedMappings) 
     `).join('');
 }
 
+// Categoría de ClarusHub para ítems sin categoría o sin mapear (ej. "A reasignar")
+function _populateClarusFallbackSelect(clarusCategories, savedId) {
+    const sel = document.getElementById('clarus-category-fallback');
+    if (!sel) return;
+    const leafCats = clarusCategories.filter(c => c.level === 2);
+    sel.innerHTML = '<option value="">— sin asignar (la orden da error) —</option>' +
+        leafCats.map(c => `<option value="${c.id}" ${savedId === c.id ? 'selected' : ''}>${c.name}</option>`).join('');
+}
+
 export async function loadClarusConfig() {
     const statusEl = document.getElementById('clarus-load-status');
     if (statusEl) statusEl.textContent = 'Cargando…';
@@ -2284,6 +2293,7 @@ export async function loadClarusConfig() {
         });
 
         _buildClarusCategoryRows(_corcegaCategorias, _clarusConfig.categories, savedCats);
+        _populateClarusFallbackSelect(_clarusConfig.categories, saved.categoriaFallback || '');
 
         if (statusEl) statusEl.textContent = `✓ ${_clarusConfig.accounts.length} cuentas, ${_clarusConfig.categories.length} categorías cargadas`;
         _setClarusStatus('Datos de ClarusHub cargados correctamente.');
@@ -2296,6 +2306,10 @@ export async function loadClarusConfig() {
 
 export async function guardarClarusConfig() {
     _setClarusStatus('');
+    if (!_clarusConfig) {
+        _setClarusStatus('Primero tocá "Cargar cuentas y categorías de ClarusHub": si no, se guardaría todo vacío.', true);
+        return;
+    }
     try {
         const pagos = {};
         ['mercadopago', 'transferencia', 'efectivo'].forEach(m => {
@@ -2304,7 +2318,11 @@ export async function guardarClarusConfig() {
         });
 
         // Guardar en configuracion/clarus-integration
-        await setDoc(doc(db, 'configuracion', 'clarus-integration'), { pagos }, { merge: true });
+        const fallbackSel = document.getElementById('clarus-category-fallback');
+        const integracion = { pagos };
+        // Solo si se cargaron las categorías: si no, el select está vacío y borraría la guardada
+        if (fallbackSel) integracion.categoriaFallback = fallbackSel.value || '';
+        await setDoc(doc(db, 'configuracion', 'clarus-integration'), integracion, { merge: true });
 
         // Guardar clarusCategoryId en cada doc de categorias (merge para no perder otros campos)
         const catSelects = document.querySelectorAll('[data-corcega-cat]');

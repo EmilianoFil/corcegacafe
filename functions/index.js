@@ -2388,9 +2388,9 @@ exports.procesarDevolucion = onRequest(
 async function notifyClarusHub(orderId, orderData) {
   const endpoint = CLARUS_ENDPOINT.value();
   const apiKey = CLARUS_API_KEY.value();
+  // Cada salida sin enviar lanza error: si no, la orden queda "✓ Enviado" sin haber llegado
   if (!endpoint || !apiKey) {
-    logger.warn('ClarusHub: no configurado (CLARUS_ENDPOINT / CLARUS_API_KEY vacíos)');
-    return;
+    throw new Error('ClarusHub no configurado (CLARUS_ENDPOINT / CLARUS_API_KEY vacíos)');
   }
 
   const [configSnap, categoriasSnap] = await Promise.all([
@@ -2399,14 +2399,18 @@ async function notifyClarusHub(orderId, orderData) {
   ]);
 
   const config = configSnap.data() || {};
-  const categorias = {};
-  categoriasSnap.docs.forEach(d => { categorias[d.id] = d.data(); });
+  // Mapeo categoría Córcega → categoría ClarusHub. Fuente principal: configuracion/clarus-integration;
+  // el campo clarusCategoryId de cada categoría queda como respaldo (se perdió en nov 2026).
+  const mapeo = {};
+  categoriasSnap.docs.forEach(d => { if (d.data().clarusCategoryId) mapeo[d.id] = d.data().clarusCategoryId; });
+  Object.entries(config.categorias || {}).forEach(([id, clarusId]) => { if (clarusId) mapeo[id] = clarusId; });
+  // Lo que no tiene categoría o no está mapeado va a "A reasignar" para corregirlo desde ClarusHub
+  const categoriaFallback = config.categoriaFallback || '';
 
   const metodoPago = orderData.metodoPago || 'mercadopago';
   const accountId = config.pagos?.[metodoPago]?.clarusAccountId;
   if (!accountId) {
-    logger.warn(`ClarusHub: sin cuenta mapeada para metodoPago "${metodoPago}"`);
-    return;
+    throw new Error(`Sin cuenta de ClarusHub para el medio de pago "${metodoPago}"`);
   }
 
   // Fecha de pago confirmada desde el historial
@@ -2416,25 +2420,31 @@ async function notifyClarusHub(orderId, orderData) {
     : new Date().toISOString().split('T')[0];
 
   const items = [];
+  const sinMapeo = [];
   for (const item of (orderData.items || [])) {
     const categoriaId = item.categoria || '';
-    const catDoc = categorias[categoriaId];
-    const clarusCategoryId = catDoc?.clarusCategoryId;
-    if (!clarusCategoryId) {
-      logger.warn(`ClarusHub: sin categoría mapeada para "${categoriaId}" (ítem: ${item.nombre})`);
-      continue;
-    }
+    const mapeada = mapeo[categoriaId];
+    if (!mapeada) sinMapeo.push(`${item.nombre} (${categoriaId || 'sin categoría'})`);
+    const categoryId = mapeada || categoriaFallback;
+    if (!categoryId) continue;
     items.push({
       amount: (item.precio || 0) * (item.qty || 1),
-      categoryId: clarusCategoryId,
+      categoryId,
+      pendingCategory: !mapeada,
       description: `Tienda #${orderData.orderNumber} — ${item.nombre} (${orderData.cliente?.nombre || ''})`,
       externalRef: `${orderId}_${item._cartKey || item.id || item.nombre}`,
     });
   }
 
+  if (sinMapeo.length) {
+    if (!categoriaFallback) {
+      throw new Error(`Sin categoría de ClarusHub para: ${sinMapeo.join(', ')}. Mapeala o elegí la categoría "A reasignar" en el admin.`);
+    }
+    logger.info(`ClarusHub: orden ${orderId} con ítems a reasignar: ${sinMapeo.join(', ')}`);
+  }
+
   if (!items.length) {
-    logger.warn(`ClarusHub: ningún ítem con categoría mapeada para orden ${orderId}`);
-    return;
+    throw new Error('La orden no tiene ítems para enviar a ClarusHub');
   }
 
   const resp = await fetch(`${endpoint}/receiveExternalIncome`, {
@@ -2450,15 +2460,15 @@ async function notifyClarusHub(orderId, orderData) {
     }),
   });
 
-  const result = await resp.json();
-  if (!result.success) throw new Error(result.error || 'ClarusHub receiveExternalIncome falló');
+  const result = await resp.json().catch(() => ({}));
+  if (!resp.ok || !result.success) throw new Error(result.error || `ClarusHub receiveExternalIncome respondió ${resp.status}`);
   logger.info(`ClarusHub: ${result.transactionIds?.length || 0} transacciones creadas para orden ${orderId}`);
 }
 
 async function reverseClarusHub(orderId, orderData) {
   const endpoint = CLARUS_ENDPOINT.value();
   const apiKey = CLARUS_API_KEY.value();
-  if (!endpoint || !apiKey) return;
+  if (!endpoint || !apiKey) throw new Error('ClarusHub no configurado (CLARUS_ENDPOINT / CLARUS_API_KEY vacíos)');
 
   const resp = await fetch(`${endpoint}/reverseExternalIncome`, {
     method: 'POST',
@@ -2469,7 +2479,8 @@ async function reverseClarusHub(orderId, orderData) {
     }),
   });
 
-  const result = await resp.json();
+  const result = await resp.json().catch(() => ({}));
+  if (!resp.ok || !result.success) throw new Error(result.error || `ClarusHub reverseExternalIncome respondió ${resp.status}`);
   logger.info(`ClarusHub: ${result.reversedCount || 0} reversales para orden ${orderId}`);
 }
 
