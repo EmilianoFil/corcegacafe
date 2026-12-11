@@ -1,9 +1,11 @@
 name: Deploy to Firebase Hosting
 
+# Apagado en cada push (dic 2026): el sitio se publica a mano con
+# scripts/build-sitio-publico.mjs + firebase deploy (proyecto corcega-loyalty-club).
+# Este workflow apunta al proyecto viejo "corcegacafe" y fallaba siempre.
+# Queda solo para correrlo a mano desde la pestaña Actions si alguna vez hace falta.
 on:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
 
 jobs:
   deploy:
