@@ -81,9 +81,6 @@
     .estado-local .t { font-weight: 700; font-size: .92rem; }
     .estado-local .s { font-size: .78rem; color: var(--muted); margin-top: 2px; }
     .estado-local.abierto .t::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2ca66b; margin-right: 7px; vertical-align: middle; }
-    .modo { display: inline-flex; background: var(--soft); border-radius: 999px; padding: 3px; margin-left: auto; }
-    .modo span { padding: 7px 16px; border-radius: 999px; font-size: .84rem; font-weight: 700; color: var(--muted); }
-    .modo span.on { background: var(--ink); color: var(--white); }
 
     .banner {
         display: flex; align-items: center; gap: 14px; background: var(--teal-bg); border-radius: 12px;
@@ -295,7 +292,6 @@
         .portada { height: 190px; }
         .portada img:nth-child(n+4) { display: none; }
         .info h1 { font-size: 1.45rem; }
-        .modo { margin-left: 0; }
         .estado-local { min-width: 0; flex: 1; }
         .logo { font-size: .8rem; letter-spacing: 2px; white-space: nowrap; }
         .top-row { gap: 6px; }
@@ -439,9 +435,6 @@
             <div class="estado-local" id="estado-local">
                 <div class="t" id="estado-t">Cargando…</div>
                 <div class="s" id="estado-s">&nbsp;</div>
-            </div>
-            <div class="modo" aria-label="Modalidad">
-                <span class="on">Para retirar</span>
             </div>
         </div>
         <div class="banner" id="banner">
