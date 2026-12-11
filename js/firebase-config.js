@@ -7,7 +7,11 @@ import { getStorage } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-
 // Configuración del proyecto Firebase
 export const firebaseConfig = {
   apiKey: "AIzaSyC-c_OMJBiPuCfh3bct7cpgSB9LernugRA",
-  authDomain: "corcega-loyalty-club.firebaseapp.com",
+  // Nuestro dominio (Firebase Hosting sirve /__/auth/handler): Google muestra
+  // "continuar a corcegacafe.com.ar" y Safari no bloquea el login por ser otro sitio.
+  // Requiere https://corcegacafe.com.ar/__/auth/handler en los redirect URIs del
+  // cliente OAuth "Web client (auto created by Google Service)" en Google Cloud.
+  authDomain: "corcegacafe.com.ar",
   projectId: "corcega-loyalty-club",
   storageBucket: "corcega-loyalty-club.firebasestorage.app",
   messagingSenderId: "789184958568",
