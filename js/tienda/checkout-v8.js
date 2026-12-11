@@ -1,3 +1,4 @@
+import { urlConCarritoTienda, prepararBotonGoogle } from '../app-interna.js?v=1';
 import { db, auth } from '../firebase-config.js';
 console.log("=== CHECKOUT V4 ACTIVE (NO ALERT) ===");
 import { onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
@@ -670,6 +671,8 @@ async function loginConGoogle() {
     }
 }
 window.loginConGoogle = loginConGoogle;
+// En Instagram/Facebook/TikTok Google no deja loguear: aviso para abrir en el navegador (con el carrito)
+prepararBotonGoogle(document.querySelector('#login-mini-modal button[onclick*="loginConGoogle"]'), { obtenerUrl: urlConCarritoTienda });
 
 async function loginConEmail() {
     const email = document.getElementById('co-login-email').value.trim();

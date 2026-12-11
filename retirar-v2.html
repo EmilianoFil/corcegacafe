@@ -375,6 +375,28 @@
     .e-retirado { background: #eee; color: #555; }
     .e-cancelado, .e-no_vino { background: #fde8e6; color: #b3261e; }
 
+    /* ── Pantalla de envío: bloquea todo mientras se manda el pedido ── */
+    .enviando {
+        position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 22px; background: rgba(1, 50, 63, .92); color: var(--white); text-align: center; padding: 24px;
+        animation: fundido .25s ease-out;
+    }
+    @keyframes fundido { from { opacity: 0; } to { opacity: 1; } }
+    .enviando .taza { width: 120px; height: 120px; }
+    .enviando .liquido { animation: llenar 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+    @keyframes llenar { 0% { transform: scaleY(.08); } 70%, 100% { transform: scaleY(1); } }
+    .enviando .vapor path { stroke-dasharray: 26; animation: vapor 1.8s ease-in-out infinite; opacity: 0; }
+    .enviando .vapor path:nth-child(2) { animation-delay: .3s; }
+    .enviando .vapor path:nth-child(3) { animation-delay: .6s; }
+    @keyframes vapor { 0% { stroke-dashoffset: 26; opacity: 0; transform: translateY(6px); }
+        40% { opacity: .9; } 100% { stroke-dashoffset: 0; opacity: 0; transform: translateY(-8px); } }
+    .enviando h2 { font-family: 'Syncopate', sans-serif; font-size: 1rem; letter-spacing: 2px; text-transform: uppercase; }
+    .enviando p { font-size: .9rem; opacity: .8; max-width: 300px; line-height: 1.5; }
+    @media (prefers-reduced-motion: reduce) {
+        .enviando, .enviando .liquido, .enviando .vapor path { animation: none; }
+        .enviando .vapor path { opacity: .7; }
+    }
+
     .toast {
         position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 60;
         background: var(--ink); color: var(--white); padding: 10px 16px; border-radius: 12px; font-size: .84rem;
@@ -588,6 +610,21 @@
     </aside>
 </div>
 
+<!-- Pantalla de envío -->
+<div class="enviando" id="pantalla-enviando" role="alertdialog" aria-modal="true" aria-labelledby="enviando-tit" aria-busy="true" hidden>
+    <svg class="taza" viewBox="0 0 120 120" aria-hidden="true">
+        <g class="vapor" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round">
+            <path d="M44 34c-6-7 6-11 0-18"/><path d="M60 34c-6-7 6-11 0-18"/><path d="M76 34c-6-7 6-11 0-18"/>
+        </g>
+        <clipPath id="clip-taza"><path d="M26 46h68l-6 50a10 10 0 0 1-10 9H42a10 10 0 0 1-10-9z"/></clipPath>
+        <g clip-path="url(#clip-taza)"><rect class="liquido" x="20" y="46" width="80" height="60" fill="#ed7053"/></g>
+        <path d="M26 46h68l-6 50a10 10 0 0 1-10 9H42a10 10 0 0 1-10-9z" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M93 56h6a11 11 0 0 1 0 22h-8" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+    <h2 id="enviando-tit">Enviando tu pedido</h2>
+    <p>Un segundito… no cierres ni recargues la página.</p>
+</div>
+
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script type="module">
@@ -601,6 +638,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 import { textoComanda, etiquetaDia } from './js/retiro/comanda.js';
+import { appInterna, esIOS, hrefNavegador } from './js/app-interna.js?v=1';
 
 const crearPedidoRetiro = httpsCallable(getFunctions(app, 'us-central1'), 'crearPedidoRetiro');
 // Mismos emails maestros que js/admin-guard.js
@@ -800,15 +838,6 @@ function renderSugerencia() {
 // ─── Navegador interno (Instagram, Facebook, TikTok…) ───────────────────────
 // Google bloquea el login dentro de esos navegadores. Ofrecemos abrir la página
 // en Safari/Chrome llevando el pedido en la dirección (?c=platoId.cant-…).
-function appInterna() {
-    const ua = navigator.userAgent || '';
-    if (/Instagram/i.test(ua)) return 'Instagram';
-    if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) return 'Facebook';
-    if (/musical_ly|BytedanceWebview|TikTok/i.test(ua)) return 'TikTok';
-    if (/Line\//i.test(ua)) return 'LINE';
-    return null;
-}
-
 function urlConPedido() {
     const u = new URL(location.href);
     u.hash = '';
@@ -823,12 +852,8 @@ function prepararAppInterna() {
     $('btn-google').hidden = !!app;
     if (!app) return;
     $('app-nombre').textContent = app;
-    const url = urlConPedido();
-    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-    $('btn-abrir-afuera').textContent = ios ? 'Abrir en Safari' : 'Abrir en Chrome';
-    $('btn-abrir-afuera').href = ios
-        ? url.replace(/^https:\/\//, 'x-safari-https://')
-        : `intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end`;
+    $('btn-abrir-afuera').textContent = esIOS() ? 'Abrir en Safari' : 'Abrir en Chrome';
+    $('btn-abrir-afuera').href = hrefNavegador(urlConPedido());
 }
 
 // Si la página se abrió con ?c=… (desde Instagram), recuperar el pedido
@@ -1189,6 +1214,7 @@ async function confirmarPedido() {
     };
 
     enviando = true; validarPedido(); $('pedido-error').textContent = '';
+    $('pantalla-enviando').hidden = false;
     try {
         const { data } = await crearPedidoRetiro({
             clave: clavePedido,
@@ -1204,6 +1230,7 @@ async function confirmarPedido() {
         return;
     } finally {
         enviando = false; validarPedido();
+        $('pantalla-enviando').hidden = true;
     }
 
     const etiqueta = etiquetaDia(diaElegido);
@@ -1326,6 +1353,7 @@ document.addEventListener('click', (e) => {
     if (t.dataset.cerrar) return cerrar(t.dataset.cerrar);
 });
 document.addEventListener('keydown', (e) => {
+    if (enviando) { e.preventDefault(); return; }   // mientras se envía no se cierra nada
     if (e.key === 'Escape') {
         if (!$('modal-plato').hidden) return cerrar('modal-plato');
         if (!$('cajon').hidden) return cerrar('cajon');

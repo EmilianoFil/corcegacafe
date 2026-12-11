@@ -1,4 +1,5 @@
 import { app, db, auth } from '../firebase-config.js';
+import { prepararBotonGoogle, urlConCarritoTienda } from '../app-interna.js?v=1';
 import { 
     signInWithEmailAndPassword, 
     createUserWithEmailAndPassword, 
@@ -58,6 +59,8 @@ onAuthStateChanged(auth, async (user) => {
 if (btnLogin) btnLogin.onclick = handleLogin;
 if (btnRegister) btnRegister.onclick = handleRegister;
 if (btnGoogle) btnGoogle.onclick = handleGoogleLogin;
+// En Instagram/Facebook/TikTok Google no deja loguear: aviso para abrir en el navegador (con el carrito)
+prepararBotonGoogle(btnGoogle, { obtenerUrl: urlConCarritoTienda });
 
 const btnResetPass = document.getElementById('btn-reset-pass');
 if (btnResetPass) btnResetPass.onclick = handleResetPassword;

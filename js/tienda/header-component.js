@@ -6,6 +6,7 @@
  *   - En tienda.html: filtra in-page vía window.tienda.setCategory
  *   - En otras páginas: navega a tienda.html?cat=ID
  */
+import '../app-interna.js?v=1';   // primero: recupera el carrito si vino en ?carrito= (desde Instagram)
 import { auth, db } from '../firebase-config.js';
 import { onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { doc, getDoc, collection, getDocs, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';

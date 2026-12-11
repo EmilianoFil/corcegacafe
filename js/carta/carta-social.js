@@ -1,4 +1,5 @@
 import { auth, db } from '../firebase-config.js';
+import { prepararBotonGoogle } from '../app-interna.js?v=1';
 import {
     onAuthStateChanged, signInWithPopup, signInWithEmailAndPassword,
     createUserWithEmailAndPassword, signOut, GoogleAuthProvider,
@@ -679,6 +680,8 @@ function _inyectarLoginModal() {
     _addSwipeDown(document.getElementById('carta-perfil-inner'), _ocultarPerfil);
 
     document.getElementById('carta-btn-google').onclick  = _loginGoogle;
+    // En Instagram/Facebook/TikTok Google no deja loguear: aviso para abrir en el navegador
+    prepararBotonGoogle(document.getElementById('carta-btn-google'));
     document.getElementById('carta-btn-login').onclick   = _loginEmail;
     document.getElementById('carta-btn-register').onclick = _register;
     document.getElementById('carta-btn-reset').onclick   = _resetPass;

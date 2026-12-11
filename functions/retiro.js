@@ -9,8 +9,8 @@
  * - onPedidoRetiroUpdated: mail cuando pasa a "listo" o "cancelado".
  *
  * En modo simulación el pedido TAMBIÉN se guarda (para verlo en el panel),
- * marcado simulado:true, con numeración propia (S-0001) y sin Telegram ni
- * mails. El admin los borra todos al pasar a modo real.
+ * marcado simulado:true, con numeración propia (S-0001) y sin Telegram; sus
+ * mails (cliente y local) van todos a MAIL_PRUEBAS. El admin los borra todos al pasar a modo real.
  *
  * Por ahora NO se imprime en la comandera (el print-service no escucha esta
  * colección). Mercado Pago todavía no está integrado: si se elige, el pedido
@@ -26,6 +26,10 @@ const AR_OFFSET_MS = 3 * 60 * 60 * 1000;
 const GRACIA_MS = 3 * 60 * 1000; // tolerancia por relojes/latencia al validar el horario
 const ADMIN_EMAILS = ["emilianofilgueira@gmail.com", "lemacafesrl@gmail.com"];
 const ESTADOS = ["recibido", "listo", "retirado", "cancelado", "no_vino"];
+// Mails de "Pedí y retirá": en simulación TODOS (cliente y local) van a esta casilla.
+const MAIL_PRUEBAS = "emilianofilgueira@gmail.com";
+// Aviso de pedido nuevo para el local (además del Telegram)
+const MAILS_LOCAL = ["emilianofilgueira@gmail.com"];
 
 const CONFIG_DEFAULT = {
   activo: true,
@@ -247,11 +251,38 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
     return { id: ref.id, numero: resultado.numero, repetido: resultado.repetido, simulado, items, total, cliente: { nombre: cliente.nombre, whatsapp } };
   });
 
+  const etiquetaAsunto = (p) => (p.simulado ? "[Simulación] " : p.prueba ? "[Prueba] " : "");
+
+  // Mail al cliente (en simulación va a MAIL_PRUEBAS)
   async function enviarMail(pedido, asunto, html) {
-    if (!pedido.cliente?.email) return;
+    const to = pedido.simulado ? MAIL_PRUEBAS : pedido.cliente?.email;
+    if (!to) return;
     await sendZeptoMail({
-      fromKey: "tienda", to: pedido.cliente.email, toName: pedido.cliente.nombre,
-      subject: asunto, htmlbody: html, token: zeptoToken.value(),
+      fromKey: "tienda", to, toName: pedido.cliente?.nombre || to,
+      subject: etiquetaAsunto(pedido) + asunto, htmlbody: html, token: zeptoToken.value(),
+    });
+  }
+
+  // Mail al local con el pedido nuevo (en simulación va a MAIL_PRUEBAS)
+  async function enviarMailLocal(p, pagoTxt) {
+    const cliente = p.cliente || {};
+    const wa = String(cliente.whatsapp || "").replace(/\D/g, "");
+    const intro = `Pedido <strong>${p.numero}</strong> · retira <strong>${textoDia(p.retiro.fecha)} a las ${p.retiro.hora}</strong>`;
+    const extra = `
+      <table width="100%" cellpadding="0" cellspacing="0" style="text-align:left;font-size:14px;color:#444;">
+        <tr><td style="padding:5px 0;color:#888;">Cliente</td><td>${escHtml(cliente.nombre || "Sin nombre")}</td></tr>
+        ${cliente.email ? `<tr><td style="padding:5px 0;color:#888;">Email</td><td>${escHtml(cliente.email)}</td></tr>` : ""}
+        ${wa ? `<tr><td style="padding:5px 0;color:#888;">WhatsApp</td><td><a href="https://wa.me/549${wa}">${wa}</a></td></tr>` : ""}
+        <tr><td style="padding:5px 0;color:#888;">Pago</td><td>${escHtml(pagoTxt)}</td></tr>
+        ${p.nota ? `<tr><td style="padding:5px 0;color:#888;">Aclaración</td><td>${escHtml(p.nota)}</td></tr>` : ""}
+      </table>
+      <p style="margin-top:20px;"><a href="https://admin.corcegacafe.com.ar/admin.html#retiros"
+        style="display:inline-block;background:#01323f;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:700;">Ver en el panel</a></p>`;
+    await sendZeptoMail({
+      fromKey: "tienda", to: p.simulado ? [MAIL_PRUEBAS] : MAILS_LOCAL,
+      subject: `${etiquetaAsunto(p)}🛍️ Nuevo retiro ${p.numero} · ${textoDia(p.retiro.fecha)} ${p.retiro.hora}`,
+      htmlbody: mailHtml({ titulo: "Nuevo pedido para retirar", intro, pedido: p, extra }),
+      token: zeptoToken.value(),
     });
   }
 
@@ -259,9 +290,21 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
     { document: "pedidos_retiro/{id}", region: "us-central1", secrets: [zeptoToken, TELEGRAM_BOT_TOKEN] },
     async (event) => {
       const p = event.data?.data();
-      if (!p || p.simulado) return;   // los simulados no avisan a nadie
+      if (!p) return;
       const pago = p.metodoPago === "alRetirar" ? `💵 Cobrar ${pesos(p.total)} al retirar` : (p.pagoSimulado ? "💳 Mercado Pago (simulado)" : "💳 Pagado");
-      await notificarTelegram(
+
+      // Mail al local (en simulación a MAIL_PRUEBAS). Va aparte: si falla, igual sigue.
+      if (!p.mailLocalEn) {
+        try {
+          await enviarMailLocal(p, pago.replace(/^\S+\s/, ""));
+          await event.data.ref.update({ mailLocalEn: admin.firestore.FieldValue.serverTimestamp() });
+        } catch (e) {
+          logger.error(`Mail al local de ${p.numero} falló:`, e);
+        }
+      }
+
+      // Los simulados no avisan por Telegram (es el canal del local)
+      if (!p.simulado) await notificarTelegram(
         `${p.prueba ? "🧪 *PRUEBA* · " : ""}🛍️ *Nuevo retiro ${p.numero}*\n` +
         `🕑 Retira ${textoDia(p.retiro.fecha)} a las ${p.retiro.hora}\n👤 ${escMd(p.cliente?.nombre || "Sin nombre")}\n\n` +
         p.items.map((i) => `• ${i.qty}x ${escMd(i.nombre)}`).join("\n") +
@@ -275,7 +318,7 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
         const extra = p.metodoPago === "alRetirar"
           ? `<p style="font-size:15px;background:#fff4e5;color:#8a4b00;padding:12px;border-radius:12px;">Pagás <strong>${pesos(p.total)}</strong> cuando lo pasás a buscar.</p>`
           : `<p style="font-size:15px;background:#e8f5ee;color:#1e7a4f;padding:12px;border-radius:12px;">Pago con Mercado Pago${p.pagoSimulado ? " (simulado, prueba)" : ""}.</p>`;
-        await enviarMail(p, `${p.prueba ? "[Prueba] " : ""}🐎 Pedido para retirar ${p.numero}`,
+        await enviarMail(p, `🐎 Pedido para retirar ${p.numero}`,
           mailHtml({ titulo: "¡Recibimos tu pedido!", intro, pedido: p, extra }));
         await event.data.ref.update({ mailConfirmacionEn: admin.firestore.FieldValue.serverTimestamp() });
       } catch (e) {
@@ -288,13 +331,13 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
     { document: "pedidos_retiro/{id}", region: "us-central1", secrets: [zeptoToken] },
     async (event) => {
       const antes = event.data.before.data(), p = event.data.after.data();
-      if (!p || p.simulado || antes.estado === p.estado || !ESTADOS.includes(p.estado)) return;
+      if (!p || antes.estado === p.estado || !ESTADOS.includes(p.estado)) return;
       try {
         if (p.estado === "listo" && !p.mailListoEn) {
           const intro = `Hola <strong>${escHtml(p.cliente?.nombre || "")}</strong>, tu pedido <strong>${p.numero}</strong> ya está listo. ¡Podés pasar a buscarlo!`;
           const extra = p.metodoPago === "alRetirar"
             ? `<p style="font-size:15px;background:#fff4e5;color:#8a4b00;padding:12px;border-radius:12px;">Recordá que pagás <strong>${pesos(p.total)}</strong> al retirar.</p>` : "";
-          await enviarMail(p, `${p.prueba ? "[Prueba] " : ""}☕ Tu pedido ${p.numero} está listo`,
+          await enviarMail(p, `☕ Tu pedido ${p.numero} está listo`,
             mailHtml({ titulo: "¡Tu pedido está listo!", intro, pedido: p, extra }));
           await event.data.after.ref.update({ mailListoEn: admin.firestore.FieldValue.serverTimestamp() });
         }
@@ -302,7 +345,7 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
           const intro = `Hola <strong>${escHtml(p.cliente?.nombre || "")}</strong>, tu pedido <strong>${p.numero}</strong> para ${textoDia(p.retiro.fecha)} a las ${p.retiro.hora} fue cancelado.` +
             (p.motivoCancelacion ? `<br><br><em>${escHtml(p.motivoCancelacion)}</em>` : "") +
             `<br><br>Si tenés alguna duda, escribinos.`;
-          await enviarMail(p, `${p.prueba ? "[Prueba] " : ""}Pedido ${p.numero} cancelado`,
+          await enviarMail(p, `Pedido ${p.numero} cancelado`,
             mailHtml({ titulo: "Pedido cancelado", intro, pedido: p }));
           await event.data.after.ref.update({ mailCanceladoEn: admin.firestore.FieldValue.serverTimestamp() });
         }
