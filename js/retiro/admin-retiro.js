@@ -22,6 +22,8 @@ const CONFIG_DEFAULT = {
     intervaloMin: 15,
     diasAdelante: 1,
     avisoDemora: 'Lo vamos a tener listo para ese horario, pero si hay mucho movimiento puede demorar unos minutitos más. ¡Gracias por la paciencia!',
+    // Destacado arriba de todo en /retirar-v2. hasta: 'YYYY-MM-DD' (solo ese día) o '' (hasta que se cambie)
+    sugerencia: { platoId: '', texto: '', hasta: '' },
 };
 const DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
 const ESTADO_TXT = { recibido: 'Recibido', listo: 'Listo para retirar', retirado: 'Retirado', cancelado: 'Cancelado', no_vino: 'No vino' };
@@ -54,7 +56,8 @@ function cargarConfig() {
             const d = snap.data();
             cfg = { ...CONFIG_DEFAULT, ...d,
                 pagos: { ...CONFIG_DEFAULT.pagos, ...(d.pagos || {}) },
-                horario: { ...CONFIG_DEFAULT.horario, ...(d.horario || {}) } };
+                horario: { ...CONFIG_DEFAULT.horario, ...(d.horario || {}) },
+                sugerencia: { ...CONFIG_DEFAULT.sugerencia, ...(d.sugerencia || {}) } };
         }
         cfgGuardada = JSON.stringify(cfg);
         return snap.exists();
@@ -289,6 +292,22 @@ function montarConfig() {
     </div>
 
     <div class="card rt-card">
+        <h4>Sugerencia del día</h4>
+        <p class="rt-desc">Un plato destacado arriba de todo, con foto grande y un texto tuyo. Solo se pueden elegir platos habilitados para retirar.</p>
+        <div class="rt-grid">
+            <div class="input-group"><label for="rt-cfg-sug-plato">Plato</label>
+                <select id="rt-cfg-sug-plato"></select></div>
+            <div class="input-group"><label for="rt-cfg-sug-dura">Mostrar</label>
+                <select id="rt-cfg-sug-dura"><option value="hoy">Solo hoy (mañana se saca sola)</option><option value="siempre">Hasta que la cambie</option></select></div>
+        </div>
+        <div class="input-group">
+            <label for="rt-cfg-sug-texto">Texto (opcional; si lo dejás vacío se usa la descripción del plato)</label>
+            <textarea id="rt-cfg-sug-texto" rows="2" maxlength="160" placeholder="Ej: Recién salido del horno, con frutillas de estación 🍓"></textarea>
+        </div>
+        <div class="rt-sub" id="rt-sub-sug"></div>
+    </div>
+
+    <div class="card rt-card">
         <h4>Medios de pago</h4>
         <p class="rt-desc">Encendé los que quieras. Cada cliente ve solo los que tiene habilitados.</p>
         <div class="rt-fila">
@@ -382,7 +401,28 @@ function renderConfig() {
     $('rt-cfg-ventana').value = String(cfg.ventanaMaxHoras);
     $('rt-cfg-adelante').value = String(cfg.diasAdelante);
     $('rt-cfg-aviso').value = cfg.avisoDemora;
+    renderSugerencia();
     validar();
+}
+
+// ── Sugerencia del día ──
+function renderSugerencia() {
+    const s = cfg.sugerencia;
+    const elegibles = platos.filter(p => p.paraRetirar && p.precio != null);
+    const actual = platos.find(p => p.id === s.platoId);
+    // Si el plato elegido ya no está para retirar, igual se muestra en la lista para poder cambiarlo
+    const lista = actual && !elegibles.includes(actual) ? [actual, ...elegibles] : elegibles;
+    $('rt-cfg-sug-plato').innerHTML = '<option value="">— Sin sugerencia —</option>' +
+        lista.map(p => `<option value="${esc(p.id)}">${esc(p.nombre)}${p.precio != null ? ' · ' + pesos(p.precio) : ''}</option>`).join('');
+    $('rt-cfg-sug-plato').value = s.platoId || '';
+    $('rt-cfg-sug-dura').value = s.hasta ? 'hoy' : 'siempre';
+    $('rt-cfg-sug-texto').value = s.texto || '';
+    const hoy = isoDe(new Date());
+    $('rt-sub-sug').textContent = !s.platoId ? 'No se muestra ninguna sugerencia.'
+        : actual && !actual.paraRetirar ? '⚠️ Ese plato ya no está habilitado para retirar: no se muestra.'
+        : s.hasta && s.hasta < hoy ? 'Ya venció (era solo por un día): no se muestra. Elegí "Solo hoy" de nuevo o cambiá el plato.'
+        : s.hasta ? 'Se muestra hoy y mañana se saca sola.'
+        : 'Se muestra hasta que la cambies o la saques.';
 }
 
 function errores() {
@@ -415,6 +455,11 @@ function bindConfig() {
     $('rt-cfg-mp').onchange = (ev) => { cfg.pagos.mercadopago = ev.target.checked; renderConfig(); };
     $('rt-cfg-mensaje').oninput = (ev) => { cfg.mensajePausa = ev.target.value; validar(); };
     $('rt-cfg-aviso').oninput = (ev) => { cfg.avisoDemora = ev.target.value; validar(); };
+    // "Solo hoy" guarda la fecha de hoy; elegir plato o duración la renueva
+    const fechaSug = () => { cfg.sugerencia.hasta = $('rt-cfg-sug-dura').value === 'hoy' ? isoDe(new Date()) : ''; };
+    $('rt-cfg-sug-plato').onchange = (ev) => { cfg.sugerencia.platoId = ev.target.value; fechaSug(); renderConfig(); };
+    $('rt-cfg-sug-dura').onchange = () => { fechaSug(); renderConfig(); };
+    $('rt-cfg-sug-texto').oninput = (ev) => { cfg.sugerencia.texto = ev.target.value; validar(); };
     $('rt-cfg-dias').onclick = (ev) => {
         const b = ev.target.closest('button'); if (!b) return;
         const v = Number(b.dataset.dia);
@@ -512,6 +557,7 @@ function bindPlatos() {
         try {
             await updateDoc(doc(db, 'carta_platos', p.id), { paraRetirar: valor });
             p.paraRetirar = valor;
+            renderSugerencia();
             alert(`${p.nombre}: ${valor ? 'disponible' : 'ya no disponible'} para retirar`);
         } catch (e) {
             console.error(e);

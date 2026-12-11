@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Pedí y retirá · nuevo diseño (prueba) | Córcega Café</title>
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="favicon.ico" type="image/x-icon">
 <link href="https://fonts.googleapis.com/css2?family=Syncopate:wght@400;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -97,6 +98,34 @@
 
     /* ── Los más queridos (carrusel) ── */
     .destacados { margin-top: 26px; }
+
+    /* ── Sugerencia del día (se elige desde el admin) ── */
+    .sugerencia {
+        display: flex; align-items: stretch; margin-top: 22px; background: var(--dark); color: var(--white);
+        border-radius: 18px; overflow: hidden; width: 100%; text-align: left; border: none; padding: 0;
+    }
+    .sugerencia .tx { flex: 1; min-width: 0; padding: 20px 22px; display: flex; flex-direction: column; gap: 6px; }
+    .sugerencia .eti { font-family: 'Syncopate', sans-serif; font-size: .6rem; letter-spacing: 2px; text-transform: uppercase; color: var(--coral); font-weight: 700; }
+    .sugerencia .nom { font-size: 1.3rem; font-weight: 800; letter-spacing: -.3px; line-height: 1.2; }
+    .sugerencia .des { font-size: .88rem; line-height: 1.5; opacity: .85;
+        display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .sugerencia .pie-sug { margin-top: auto; padding-top: 10px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .sugerencia .pre { font-weight: 800; font-size: 1rem; }
+    .sugerencia .cta { background: var(--coral); color: var(--white); border-radius: 999px; padding: 9px 18px; font-weight: 700; font-size: .86rem; }
+    .sugerencia img { width: 44%; max-width: 360px; min-height: 190px; object-fit: cover; flex-shrink: 0; }
+    @media (max-width: 859px) {
+        .sugerencia { flex-direction: column-reverse; }
+        .sugerencia img { width: 100%; max-width: none; height: 190px; min-height: 0; }
+    }
+
+    /* ── Aviso de navegador interno (Instagram, etc.) ── */
+    .app-interna {
+        display: flex; flex-direction: column; gap: 8px; background: var(--warn-bg); color: var(--warn);
+        border-radius: 12px; padding: 14px; margin-bottom: 16px; font-size: .84rem; line-height: 1.45;
+    }
+    .app-interna b { font-size: .9rem; }
+    .app-interna .btn-negro { text-align: center; text-decoration: none; margin-top: 4px; }
+    .app-interna small { font-size: .76rem; opacity: .85; }
     .fila-tit { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
     .fila-tit h2 { font-size: 1.15rem; font-weight: 800; }
     .flechas { display: flex; gap: 8px; }
@@ -402,6 +431,9 @@
         </div>
     </section>
 
+    <!-- Sugerencia del día (config/retiro.sugerencia, se elige en el admin) -->
+    <button class="sugerencia" id="sugerencia" hidden></button>
+
     <!-- Destacados (los más queridos primero) -->
     <section class="destacados" id="destacados" hidden>
         <div class="fila-tit">
@@ -499,6 +531,13 @@
         <div class="cajon-cuerpo" id="panel-login" hidden>
             <div id="login-form">
                 <p class="intro">Para pedir necesitás tu cuenta de Córcega, la misma de la carta y la tienda.</p>
+                <!-- Dentro de Instagram/Facebook/TikTok Google no deja iniciar sesión -->
+                <div class="app-interna" id="app-interna" hidden>
+                    <b>Estás navegando dentro de <span id="app-nombre">Instagram</span></b>
+                    <span>Google no deja entrar con tu cuenta desde acá. Abrí la página en tu navegador (tu pedido se pasa solo) o entrá con tu email abajo.</span>
+                    <a class="btn-negro full" id="btn-abrir-afuera" href="#">Abrir en el navegador</a>
+                    <small id="app-ayuda">Si no se abre: tocá los tres puntitos (···) de arriba y elegí “Abrir en el navegador”.</small>
+                </div>
                 <button class="btn-google" id="btn-google">
                     <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="20" height="20" alt="">
                     Entrar con Google
@@ -734,6 +773,79 @@ function renderDestacados() {
     actualizarFlechas();
 }
 
+// Sugerencia del día: config/retiro.sugerencia = { platoId, texto, hasta: 'YYYY-MM-DD' | '' }
+function renderSugerencia() {
+    const s = config.sugerencia || {};
+    const p = s.platoId && plato(s.platoId);
+    const vigente = !s.hasta || s.hasta >= isoDe(new Date());
+    const caja = $('sugerencia');
+    caja.hidden = !p || !vigente;
+    if (caja.hidden) return;
+    const foto = fotoMedium(p.fotos?.[0]);
+    caja.dataset.abrir = p.id;
+    caja.setAttribute('aria-label', `Sugerencia del día: ${p.nombre}, ${pesos(p.precio)}`);
+    caja.innerHTML = `
+        <span class="tx">
+            <span class="eti">☀️ Sugerencia del día</span>
+            <span class="nom">${esc(p.nombre)}</span>
+            ${(s.texto || p.descripcion) ? `<span class="des">${esc(s.texto || p.descripcion)}</span>` : ''}
+            <span class="pie-sug">
+                <span class="pre">${pesos(p.precio)}</span>
+                ${config.activo ? '<span class="cta">Lo quiero</span>' : ''}
+            </span>
+        </span>
+        ${foto ? `<img src="${esc(foto)}" alt="">` : ''}`;
+}
+
+// ─── Navegador interno (Instagram, Facebook, TikTok…) ───────────────────────
+// Google bloquea el login dentro de esos navegadores. Ofrecemos abrir la página
+// en Safari/Chrome llevando el pedido en la dirección (?c=platoId.cant-…).
+function appInterna() {
+    const ua = navigator.userAgent || '';
+    if (/Instagram/i.test(ua)) return 'Instagram';
+    if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) return 'Facebook';
+    if (/musical_ly|BytedanceWebview|TikTok/i.test(ua)) return 'TikTok';
+    if (/Line\//i.test(ua)) return 'LINE';
+    return null;
+}
+
+function urlConPedido() {
+    const u = new URL(location.href);
+    u.hash = '';
+    u.searchParams.delete('c');
+    if (carrito.size) u.searchParams.set('c', [...carrito].map(([id, n]) => `${id}.${n}`).join('-'));
+    return u.toString();
+}
+
+function prepararAppInterna() {
+    const app = appInterna();
+    $('app-interna').hidden = !app;
+    $('btn-google').hidden = !!app;
+    if (!app) return;
+    $('app-nombre').textContent = app;
+    const url = urlConPedido();
+    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    $('btn-abrir-afuera').textContent = ios ? 'Abrir en Safari' : 'Abrir en Chrome';
+    $('btn-abrir-afuera').href = ios
+        ? url.replace(/^https:\/\//, 'x-safari-https://')
+        : `intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end`;
+}
+
+// Si la página se abrió con ?c=… (desde Instagram), recuperar el pedido
+function recuperarPedidoDeUrl() {
+    const u = new URL(location.href);
+    const c = u.searchParams.get('c');
+    if (!c) return;
+    c.split('-').forEach(par => {
+        const [id, n] = par.split('.');
+        const cant = Math.min(20, parseInt(n, 10) || 0);
+        if (plato(id) && cant > 0) carrito.set(id, cant);
+    });
+    u.searchParams.delete('c');
+    history.replaceState(null, '', u.toString());
+    if (carrito.size) toast('Recuperamos tu pedido 🙌');
+}
+
 function actualizarFlechas() {
     const c = $('carrusel');
     $('car-izq').disabled = c.scrollLeft < 8;
@@ -842,9 +954,17 @@ function activarScrollSpy() {
 function marcarTab(id) {
     document.querySelectorAll('#tabs button').forEach(b => {
         const on = b.dataset.ir === id;
-        if (on && !b.classList.contains('on')) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+        if (on && !b.classList.contains('on')) centrarTab(b);
         b.classList.toggle('on', on);
     });
+}
+
+// Solo mueve la tira de pestañas de costado. (scrollIntoView en el iPhone también
+// movía la página entera: saltaba al principio de la sección y el header se corría.)
+function centrarTab(b) {
+    const tabs = $('tabs');
+    const left = b.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - b.offsetWidth) / 2;
+    tabs.scrollTo({ left: Math.max(0, left), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
 // ─── Modal del plato ────────────────────────────────────────────────────────
@@ -1036,6 +1156,7 @@ function abrirPedido() {
 }
 
 function abrirLogin() {
+    prepararAppInterna();
     $('login-form').hidden = false; $('registro-form').hidden = true;
     $('login-error').textContent = '';
     mostrarPanel('login');
@@ -1247,7 +1368,13 @@ $('car-der').onclick = () => $('carrusel').scrollBy({ left:  $('carrusel').clien
 const provider = new GoogleAuthProvider();
 $('btn-google').onclick = async () => {
     try { await signInWithPopup(auth, provider); }
-    catch (e) { if (e.code !== 'auth/popup-closed-by-user') $('login-error').textContent = 'No pudimos entrar con Google. Probá de nuevo.'; }
+    catch (e) {
+        // Mostramos el código para poder diagnosticar en el celular (prototipo)
+        console.error(e);
+        $('login-error').textContent = e.code === 'auth/popup-closed-by-user'
+            ? 'Se cerró la ventana de Google antes de terminar. Probá de nuevo o entrá con email.'
+            : `No pudimos entrar con Google (${e.code || 'error'}). Probá entrar con email.`;
+    }
 };
 $('btn-login').onclick = async () => {
     const email = $('login-email').value.trim(), pass = $('login-pass').value;
@@ -1308,10 +1435,13 @@ async function iniciar() {
     }
     $('badge-prueba').textContent = config.modo === 'real' ? 'Prueba real' : 'Simulación';
     $('badge-prueba').hidden = config.acceso === 'todos' && config.modo === 'real';
+    recuperarPedidoDeUrl();
     renderPortada();
     renderEstadoLocal();
+    renderSugerencia();
     renderDestacados();
     renderCarta();
+    actualizarCarrito();
     setInterval(renderEstadoLocal, 60000);
 
     if (!auth) return;
