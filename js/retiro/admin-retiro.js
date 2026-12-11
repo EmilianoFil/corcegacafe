@@ -49,6 +49,13 @@ let pedidos = [];
 let idsVistos = null;
 let desuscribir = null;
 let fechaPedidos = isoDe(new Date());
+// Qué pedidos se ven: abiertos (para preparar/entregar), retirados o cancelados (incluye "no vino")
+let vistaPedidos = 'abiertos';
+const VISTAS = {
+    abiertos: { txt: 'Abiertos', filtro: (p) => !CERRADOS.includes(p.estado), vacio: 'No hay pedidos abiertos.' },
+    retirados: { txt: 'Retirados', filtro: (p) => p.estado === 'retirado', vacio: 'Todavía no se retiró ningún pedido.' },
+    cancelados: { txt: 'Cancelados', filtro: (p) => ['cancelado', 'no_vino'].includes(p.estado), vacio: 'No hay pedidos cancelados.' },
+};
 let hoyVisto = fechaPedidos;   // para notar el cambio de día con el panel abierto
 let iniciadoPedidos = false, iniciadoConfig = false, cfgCargada = null;
 
@@ -87,11 +94,12 @@ function montarPedidos() {
                 <button type="button" data-dia="1">Mañana</button>
             </div>
             <input type="date" id="rt-fecha" aria-label="Elegir fecha" class="rt-input-chico">
-            <div class="rt-sp"></div>
-            <label class="rt-chk"><input type="checkbox" id="rt-ver-cerrados" checked> Ver retirados y cancelados</label>
         </div>
     </div>
     <div class="stats-grid rt-stats" id="rt-resumen"></div>
+    <div class="rt-seg rt-vistas" id="rt-vista" role="tablist" aria-label="Qué pedidos ver">
+        ${Object.entries(VISTAS).map(([k, v]) => `<button type="button" role="tab" data-vista="${k}">${v.txt} <span class="rt-vista-n"></span></button>`).join('')}
+    </div>
     <div id="rt-franjas"><p class="rt-vacio">Cargando pedidos…</p></div>`;
 
     $('rt-sel-dia').onclick = (ev) => {
@@ -100,7 +108,10 @@ function montarPedidos() {
         fechaPedidos = isoDe(d); renderSelectorDia(); escucharPedidos();
     };
     $('rt-fecha').onchange = (ev) => { if (ev.target.value) { fechaPedidos = ev.target.value; renderSelectorDia(); escucharPedidos(); } };
-    $('rt-ver-cerrados').onchange = () => renderPedidos();
+    $('rt-vista').onclick = (ev) => {
+        const b = ev.target.closest('button[data-vista]'); if (!b) return;
+        vistaPedidos = b.dataset.vista; renderPedidos();
+    };
     $('rt-franjas').onclick = (ev) => {
         const b = ev.target.closest('button'); if (!b) return;
         if (b.dataset.estado) return cambiarEstado(b.dataset.id, b.dataset.estado, b);
@@ -163,18 +174,26 @@ function renderPedidos(nuevos = new Set()) {
         stat('Listos', cuenta('listo')) + stat('Retirados', cuenta('retirado')) +
         stat('Total', pesos(activos.reduce((t, p) => t + (p.total || 0), 0)));
 
-    const visibles = pedidos.filter(p => $('rt-ver-cerrados').checked || !CERRADOS.includes(p.estado));
+    document.querySelectorAll('#rt-vista button').forEach(b => {
+        const n = pedidos.filter(VISTAS[b.dataset.vista].filtro).length;
+        b.setAttribute('aria-selected', b.dataset.vista === vistaPedidos);
+        b.querySelector('.rt-vista-n').textContent = n ? `(${n})` : '';
+    });
+    const vista = VISTAS[vistaPedidos];
+    const visibles = pedidos.filter(vista.filtro);
     if (!visibles.length) {
-        $('rt-franjas').innerHTML = `<div class="card rt-card"><p class="rt-vacio" style="padding:0">${pedidos.length ? 'No hay pedidos abiertos.' : `No hay pedidos para ${esc(etiquetaDia(fechaPedidos).toLowerCase())}.`}</p></div>`;
+        $('rt-franjas').innerHTML = `<div class="card rt-card"><p class="rt-vacio" style="padding:0">${pedidos.length ? vista.vacio : `No hay pedidos para ${esc(etiquetaDia(fechaPedidos).toLowerCase())}.`}</p></div>`;
         return;
     }
+    // Abiertos: el próximo a entregar arriba. Retirados/cancelados: lo más reciente arriba.
+    const dir = vistaPedidos === 'abiertos' ? 1 : -1;
     const ahora = new Date();
     const esHoy = fechaPedidos === isoDe(ahora);
     const hhmm = `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
-    const horas = [...new Set(visibles.map(p => p.retiro?.hora))].sort();
+    const horas = [...new Set(visibles.map(p => p.retiro?.hora))].sort((a, b) => dir * String(a).localeCompare(String(b)));
 
     $('rt-franjas').innerHTML = horas.map(hora => {
-        const lista = visibles.filter(p => p.retiro?.hora === hora).sort((a, b) => (a.numeroInt || 0) - (b.numeroInt || 0));
+        const lista = visibles.filter(p => p.retiro?.hora === hora).sort((a, b) => dir * ((a.numeroInt || 0) - (b.numeroInt || 0)));
         const aPreparar = new Map();
         lista.filter(p => p.estado === 'recibido').forEach(p => (p.items || []).forEach(i => aPreparar.set(i.nombre, (aPreparar.get(i.nombre) || 0) + i.qty)));
         return `
