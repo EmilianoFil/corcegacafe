@@ -754,8 +754,8 @@ async function confirmarPedido() {
             : real ? 'Pago con Mercado Pago <strong>simulado</strong> (prueba).' : 'Ya está pago con Mercado Pago.') +
         (config.avisoDemora ? `<br><span style="font-size:.8rem;color:var(--muted)">${esc(config.avisoDemora)}</span>` : '');
     $('nota-prueba').innerHTML = real
-        ? 'Te mandamos un mail con el detalle. Podés seguirlo en <strong>Mis pedidos</strong>.<br>Por ahora no se imprime en el local. Así saldría la comanda:'
-        : 'Esto es una <strong>simulación</strong>: el pedido se guardó para verlo en el panel, pero no avisa a nadie ni se imprime. Se borra al pasar a modo real.<br>Así se vería la comanda en el local:';
+        ? 'Te mandamos un mail con el detalle. Podés seguirlo en <strong>Mis pedidos</strong>.<br>Así le llega la comanda a la cocina:'
+        : 'Esto es una <strong>simulación</strong>: el pedido se guardó para verlo en el panel, pero no avisa a nadie y solo se imprime si en el admin está prendido "Imprimir los simulados". Se borra al pasar a modo real.<br>Así sale la comanda en el local:';
     $('comanda').textContent = textoComanda(pedido, etiqueta);
     clavePedido = null;   // el próximo pedido es otro
     cerrarHoja('hoja-pedido');
