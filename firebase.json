@@ -129,7 +129,7 @@
           ]
         },
         {
-          "source": "/inicio-nuevo.html",
+          "source": "/index.html",
           "headers": [
             {
               "key": "X-Frame-Options",
@@ -196,8 +196,8 @@
           "destination": "/muypronto.html"
         },
         {
-          "source": "/inicio-nuevo",
-          "destination": "/inicio-nuevo.html"
+          "source": "/index-viejo",
+          "destination": "/index-viejo.html"
         },
         {
           "source": "/checkout",
@@ -348,6 +348,16 @@
         {
           "source": "/admin/",
           "destination": "https://admin.corcegacafe.com.ar/admin.html",
+          "type": 301
+        },
+        {
+          "source": "/inicio-nuevo",
+          "destination": "/",
+          "type": 301
+        },
+        {
+          "source": "/inicio-nuevo.html",
+          "destination": "/",
           "type": 301
         }
       ]

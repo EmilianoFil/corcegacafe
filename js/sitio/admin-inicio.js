@@ -1,7 +1,7 @@
 // Admin → Marketing → Inicio del sitio.
 // Edita config/inicio: botones (prender/apagar, orden, texto, link, ícono,
 // estilo, etiqueta, fechas), aviso de arriba y horario del local.
-// A la derecha, vista previa en vivo de inicio-nuevo.html (?previa=1).
+// A la derecha, vista previa en vivo del inicio (index.html?previa=1).
 import { db, auth } from '../firebase-config.js';
 import { doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import {
@@ -105,9 +105,9 @@ function montar() {
         <div class="in-previa" role="region" aria-label="Vista previa">
             <div class="in-previa-cab">
                 <span>Vista previa</span>
-                <a href="https://corcegacafe.com.ar/inicio-nuevo" target="_blank" rel="noopener">Abrir ↗</a>
+                <a href="https://corcegacafe.com.ar/" target="_blank" rel="noopener">Abrir ↗</a>
             </div>
-            <div class="in-telefono"><iframe id="in-iframe" title="Vista previa del inicio" src="inicio-nuevo.html?previa=1" loading="lazy"></iframe></div>
+            <div class="in-telefono"><iframe id="in-iframe" title="Vista previa del inicio" src="index.html?previa=1" loading="lazy"></iframe></div>
             <p class="in-desc in-centro">Muestra los cambios al instante, antes de guardar.</p>
         </div>
     </div>`;

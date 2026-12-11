@@ -1,6 +1,6 @@
 // Inicio del sitio (corcegacafe.com.ar): botones, aviso y horario.
 // Se guarda en Firestore en config/inicio (lectura pública, escribe el admin).
-// Lo usan inicio-nuevo.html (la página) y js/sitio/admin-inicio.js (el panel).
+// Lo usan index.html (el inicio del sitio) y js/sitio/admin-inicio.js (el panel).
 
 export const ESTILOS = [
     ['destacado', 'Destacado'],
