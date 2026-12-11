@@ -179,6 +179,10 @@
           "destination": "/retirar.html"
         },
         {
+          "source": "/retirar-v2",
+          "destination": "/retirar-v2.html"
+        },
+        {
           "source": "/checkout",
           "destination": "/checkout.html"
         },
