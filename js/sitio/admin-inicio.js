@@ -7,7 +7,7 @@ import { doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/fi
 import {
     INICIO_DEFAULT, ESTILOS, COLORES_ETIQUETA, LINKS, ICONOS, DIAS,
     normalizar, urlSegura, nuevoId, botonesVisibles, ahoraAR, iconoSVG,
-} from './inicio-config.js?v=5';
+} from './inicio-config.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,6 +40,11 @@ function montar() {
                     <div class="in-fila-txt"><h4>Fondo con dibujos</h4><p class="in-desc">Los caballitos del inicio de siempre, detrás de los botones. Apagado queda liso.</p></div>
                     ${switchHTML('id="in-fondo-on"', 'Fondo con dibujos')}
                 </div>
+                <div class="in-opacidad" id="in-fondo-campos">
+                    <label for="in-fondo-op">Opacidad</label>
+                    <input type="range" id="in-fondo-op" min="10" max="100" step="5">
+                    <output id="in-fondo-op-val" for="in-fondo-op"></output>
+                </div>
             </div>
 
             <div class="card in-card">
@@ -59,6 +64,11 @@ function montar() {
                 <div class="in-dias" id="in-dias" role="group" aria-label="Días que abre">
                     ${DIAS.map(([n, t]) => `<button type="button" data-dia="${n}">${t}</button>`).join('')}
                 </div>
+                <div class="in-grid">
+                    <div class="input-group"><label for="in-txt-abierto">Cartel cuando está abierto</label><input id="in-txt-abierto" maxlength="50" placeholder="Café abierto hasta las {cierra}"></div>
+                    <div class="input-group"><label for="in-txt-cerrado">Cartel cuando está cerrado</label><input id="in-txt-cerrado" maxlength="50" placeholder="Café cerrado · abre {abre}"></div>
+                </div>
+                <p class="in-desc in-ayuda">{cierra} se cambia solo por la hora de cierre ("20 hs") y {abre} por cuándo abre ("mañana 8 hs", "el martes 8 hs").</p>
                 <div class="in-grid">
                     <div class="input-group"><label for="in-abre">Abre</label><input type="time" id="in-abre"></div>
                     <div class="input-group"><label for="in-cierra">Cierra</label><input type="time" id="in-cierra"></div>
@@ -184,6 +194,9 @@ function renderLista(enfocar) {
 
 function renderOtros() {
     $('in-fondo-on').checked = cfg.fondoDibujos;
+    $('in-fondo-campos').hidden = !cfg.fondoDibujos;
+    $('in-fondo-op').value = Math.round(cfg.fondoOpacidad * 100);
+    $('in-fondo-op-val').textContent = `${Math.round(cfg.fondoOpacidad * 100)}%`;
     $('in-aviso-on').checked = cfg.aviso.visible;
     $('in-aviso-texto').value = cfg.aviso.texto;
     $('in-aviso-url').value = cfg.aviso.url;
@@ -193,6 +206,8 @@ function renderOtros() {
     $('in-extra-texto').value = cfg.extraEstado.texto;
     $('in-extra-url').value = cfg.extraEstado.url;
     $('in-extra-campos').hidden = !cfg.extraEstado.visible;
+    $('in-txt-abierto').value = cfg.horario.textoAbierto;
+    $('in-txt-cerrado').value = cfg.horario.textoCerrado;
     $('in-abre').value = cfg.horario.abre;
     $('in-cierra').value = cfg.horario.cierra;
 }
@@ -209,7 +224,6 @@ function cambio() {
         ? 'Hay cambios sin guardar · completá lo que falta (texto y link de los botones prendidos, carteles, horario).'
         : 'Hay cambios sin guardar.';
     $('in-barra').classList.toggle('in-pendiente', hay);
-    ubicarBarra();
     $('in-contador').textContent = `${botonesVisibles(cfg).length} de ${cfg.botones.length} a la vista`;
     document.querySelectorAll('#in-lista .in-item').forEach(li => {
         const b = cfg.botones.find(x => x.id === li.dataset.id), et = li.querySelector('.in-aviso-item');
@@ -235,14 +249,6 @@ function mandarPrevia() {
     $('in-iframe')?.contentWindow?.postMessage({ tipo: 'inicio-previa', cfg }, location.origin);
 }
 
-// Con cambios, la barra queda fija abajo del panel derecho (igual que en Retiros)
-function ubicarBarra() {
-    const barra = $('in-barra'), main = document.querySelector('main');
-    if (!barra || !main) return;
-    if (!barra.classList.contains('in-pendiente')) { barra.style.left = barra.style.width = ''; return; }
-    barra.style.left = main.getBoundingClientRect().left + 'px';
-    barra.style.width = main.clientWidth + 'px';
-}
 
 // ═══ Eventos ═══════════════════════════════════════════════════════════════
 const boton = (el) => cfg.botones.find(b => b.id === el.closest('.in-item')?.dataset.id);
@@ -372,7 +378,12 @@ function enlazar() {
         cambio();
     };
 
-    $('in-fondo-on').onchange = (e) => { cfg.fondoDibujos = e.target.checked; cambio(); };
+    $('in-fondo-on').onchange = (e) => { cfg.fondoDibujos = e.target.checked; $('in-fondo-campos').hidden = !e.target.checked; cambio(); };
+    $('in-fondo-op').oninput = (e) => {
+        cfg.fondoOpacidad = Number(e.target.value) / 100;
+        $('in-fondo-op-val').textContent = `${e.target.value}%`;
+        cambio();
+    };
 
     // Aviso
     $('in-aviso-on').onchange = (e) => { cfg.aviso.visible = e.target.checked; $('in-aviso-campos').hidden = !e.target.checked; cambio(); };
@@ -403,6 +414,13 @@ function enlazar() {
         b.setAttribute('aria-pressed', cfg.horario.dias.includes(d));
         cambio();
     };
+    $('in-txt-abierto').oninput = (e) => { cfg.horario.textoAbierto = e.target.value; cambio(); };
+    $('in-txt-cerrado').oninput = (e) => { cfg.horario.textoCerrado = e.target.value; cambio(); };
+    $('in-txt-abierto').onblur = $('in-txt-cerrado').onblur = () => {
+        cfg.horario.textoAbierto = cfg.horario.textoAbierto.trim() || INICIO_DEFAULT.horario.textoAbierto;
+        cfg.horario.textoCerrado = cfg.horario.textoCerrado.trim() || INICIO_DEFAULT.horario.textoCerrado;
+        $('in-txt-abierto').value = cfg.horario.textoAbierto; $('in-txt-cerrado').value = cfg.horario.textoCerrado; cambio();
+    };
     $('in-abre').onchange = (e) => { if (e.target.value) cfg.horario.abre = e.target.value; cambio(); };
     $('in-cierra').onchange = (e) => { if (e.target.value) cfg.horario.cierra = e.target.value; cambio(); };
 
@@ -419,7 +437,6 @@ function enlazar() {
     addEventListener('message', (e) => {
         if (e.origin === location.origin && e.data?.tipo === 'inicio-previa-lista') { previaLista = true; mandarPrevia(); }
     });
-    addEventListener('resize', ubicarBarra);
     new ResizeObserver(escalarPrevia).observe(document.querySelector('.in-telefono'));
     $('in-iframe').addEventListener('load', escalarPrevia);
     addEventListener('beforeunload', (e) => { if (JSON.stringify(cfg) !== guardada) e.preventDefault(); });

@@ -60,9 +60,15 @@ export const INICIO_DEFAULT = {
     aviso: { visible: false, texto: '', url: '' },
     // Fondo con dibujos (el del index de siempre) detrás de los botones
     fondoDibujos: true,
+    fondoOpacidad: 0.75,   // 0.1 (casi invisible) a 1 (a pleno)
     // Segundo cartel al lado del estado del café (siempre con punto verde)
     extraEstado: { visible: true, texto: 'Tienda online 24 hs', url: '/tienda' },
-    horario: { dias: [2, 3, 4, 5, 6, 0], abre: '08:00', cierra: '20:00' },
+    horario: {
+        dias: [2, 3, 4, 5, 6, 0], abre: '08:00', cierra: '20:00',
+        // {cierra} → "20 hs"; {abre} → "mañana 8 hs" / "el martes 8 hs"
+        textoAbierto: 'Café abierto hasta las {cierra}',
+        textoCerrado: 'Café cerrado · abre {abre}',
+    },
     botones: [
         { id: 'carta', texto: 'Ver la carta', detalle: 'Con fotos de cada plato', url: '/carta', icono: 'carta',
           visible: true, estilo: 'destacado', etiqueta: { texto: 'Nuevo', color: 'amarillo', latido: true } },
@@ -111,6 +117,8 @@ export function normalizar(datos) {
             url: urlSegura(d.aviso?.url),
         },
         fondoDibujos: d.fondoDibujos !== false,
+        fondoOpacidad: Number.isFinite(Number(d.fondoOpacidad)) && d.fondoOpacidad !== null && d.fondoOpacidad !== ''
+            ? Math.round(Math.min(1, Math.max(0.1, Number(d.fondoOpacidad))) * 100) / 100 : base.fondoOpacidad,
         extraEstado: {
             visible: d.extraEstado ? d.extraEstado.visible === true : base.extraEstado.visible,
             texto: texto(d.extraEstado ? d.extraEstado.texto : base.extraEstado.texto, 40),
@@ -120,6 +128,8 @@ export function normalizar(datos) {
             dias: Array.isArray(h.dias) ? h.dias.filter(n => Number.isInteger(n) && n >= 0 && n <= 6) : [...base.horario.dias],
             abre: esHora(h.abre) ? h.abre : base.horario.abre,
             cierra: esHora(h.cierra) ? h.cierra : base.horario.cierra,
+            textoAbierto: texto(h.textoAbierto, 50) || base.horario.textoAbierto,
+            textoCerrado: texto(h.textoCerrado, 50) || base.horario.textoCerrado,
         },
         botones: botones.slice(0, 20).map(b => ({
             id: texto(b.id, 20) || nuevoId(),
@@ -166,15 +176,20 @@ const hs = (t) => `${t.endsWith(':00') ? String(Number(t.slice(0, 2))) : t} hs`;
 /** Estado del café: { abierto, texto } según el horario cargado. */
 export function estadoLocal(horario, ahora = ahoraAR()) {
     const { dias, abre, cierra } = horario;
+    const tAbierto = horario.textoAbierto || INICIO_DEFAULT.horario.textoAbierto;
+    const tCerrado = horario.textoCerrado || INICIO_DEFAULT.horario.textoCerrado;
+    const cerrado = (cuando) => ({ abierto: false, texto: tCerrado.replaceAll('{abre}', cuando).replaceAll('{cierra}', hs(cierra)) });
     if (!dias.length) return { abierto: false, texto: 'Café: horario a confirmar' };
     const abreHoy = dias.includes(ahora.dia);
-    if (abreHoy && ahora.hhmm >= abre && ahora.hhmm < cierra) return { abierto: true, texto: `Café abierto hasta las ${hs(cierra)}` };
-    if (abreHoy && ahora.hhmm < abre) return { abierto: false, texto: `Café cerrado · abre hoy ${hs(abre)}` };
+    if (abreHoy && ahora.hhmm >= abre && ahora.hhmm < cierra) {
+        return { abierto: true, texto: tAbierto.replaceAll('{cierra}', hs(cierra)).replaceAll('{abre}', hs(abre)) };
+    }
+    if (abreHoy && ahora.hhmm < abre) return cerrado(`hoy ${hs(abre)}`);
     for (let i = 1; i <= 7; i++) {
         const d = (ahora.dia + i) % 7;
-        if (dias.includes(d)) return { abierto: false, texto: `Café cerrado · abre ${i === 1 ? 'mañana' : `el ${NOMBRE_DIA[d]}`} ${hs(abre)}` };
+        if (dias.includes(d)) return cerrado(`${i === 1 ? 'mañana' : `el ${NOMBRE_DIA[d]}`} ${hs(abre)}`);
     }
-    return { abierto: false, texto: 'Café cerrado' };
+    return cerrado('pronto');
 }
 
 /** "Mar a dom · 8 a 20 hs" */

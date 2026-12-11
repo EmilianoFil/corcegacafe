@@ -11,6 +11,12 @@
 .in-fila-txt { flex: 1; }
 .in-fila-txt .in-desc { margin-bottom: 6px; }
 .in-tit { font-weight: 600; font-size: .92rem; margin-bottom: 2px; }
+.in-opacidad { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.in-opacidad[hidden] { display: none; }
+.in-opacidad label { font-size: .85rem; font-weight: 600; }
+.in-opacidad input[type="range"] { flex: 1; accent-color: var(--primary); }
+.in-opacidad output { font-variant-numeric: tabular-nums; font-size: .85rem; min-width: 40px; text-align: right; color: var(--text-muted); }
+.in-ayuda { margin: -6px 0 14px; font-size: .78rem; }
 .in-separada { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
 .in-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
 .in-grid[hidden] { display: none; }
@@ -94,8 +100,8 @@
 .in-guardar #in-estado { margin: 0 auto 0 0; }
 .in-guardar .btn-primary { margin: 0; width: auto; padding: 12px 24px; height: auto; }
 .in-guardar.in-pendiente {
-    position: fixed; bottom: 0; z-index: 50; margin: 0; padding: 12px 28px;
-    background: var(--white); border-top: 1px solid var(--border); box-shadow: 0 -6px 20px rgba(0, 0, 0, .06);
+    position: sticky; bottom: 12px; z-index: 50; padding: 12px 16px 12px 20px;
+    background: var(--white); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 8px 28px rgba(0, 0, 0, .12);
 }
 .in-guardar.in-pendiente #in-estado { color: var(--text-main, #1d1d1d); font-weight: 600; }
 
@@ -118,7 +124,7 @@
     .in-item-cab { padding-right: 8px; }
     .in-asa { display: none; }
     .in-aviso-item { display: none; }
-    .in-guardar.in-pendiente { left: 0 !important; width: auto !important; right: 0; padding: 10px 14px 12px; flex-wrap: wrap; gap: 8px; bottom: calc(62px + env(safe-area-inset-bottom)); }
+    .in-guardar.in-pendiente { padding: 10px 12px 12px; flex-wrap: wrap; gap: 8px; bottom: calc(70px + env(safe-area-inset-bottom)); }
     .in-guardar.in-pendiente #in-estado { flex-basis: 100%; }
     .in-guardar.in-pendiente button { flex: 1; }
 }
