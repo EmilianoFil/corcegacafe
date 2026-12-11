@@ -386,8 +386,9 @@ function montarConfig() {
         <div class="rt-aviso rt-aviso-error" id="rt-aviso-horario" hidden></div>
     </div>
 
-    <div class="rt-guardar">
+    <div class="rt-guardar" id="rt-barra-guardar">
         <span class="rt-sub" id="rt-estado-guardado"></span>
+        <button type="button" class="rt-btn" id="rt-btn-descartar" hidden>Descartar</button>
         <button type="button" class="btn-primary" id="rt-btn-guardar" disabled style="margin:0; width:auto; padding:12px 24px; height:auto;">Guardar cambios</button>
     </div>
 
@@ -488,7 +489,10 @@ function validar() {
     $('rt-aviso-confianza').textContent = sinNadie ? 'Con Mercado Pago apagado y la lista de confianza vacía, por ahora nadie puede pedir.' : '';
     const cambio = JSON.stringify(cfg) !== cfgGuardada;
     $('rt-btn-guardar').disabled = !cambio || Object.keys(e).length > 0;
-    if (cambio) $('rt-estado-guardado').textContent = 'Hay cambios sin guardar.';
+    if (cambio) $('rt-estado-guardado').textContent = Object.keys(e).length ? 'Hay cambios sin guardar · corregí lo marcado en rojo.' : 'Hay cambios sin guardar.';
+    // Con cambios pendientes la barra queda fija abajo de la pantalla, para no olvidarse de guardar
+    $('rt-barra-guardar').classList.toggle('rt-guardar-pendiente', cambio);
+    $('rt-btn-descartar').hidden = !cambio;
 }
 
 function bindConfig() {
@@ -517,6 +521,12 @@ function bindConfig() {
     const num = (id, campo) => { $(id).onchange = (ev) => { cfg[campo] = Number(ev.target.value); validar(); }; };
     num('rt-cfg-anticipacion', 'anticipacionMin'); num('rt-cfg-intervalo', 'intervaloMin');
     num('rt-cfg-ventana', 'ventanaMaxHoras'); num('rt-cfg-adelante', 'diasAdelante');
+
+    $('rt-btn-descartar').onclick = () => {
+        cfg = JSON.parse(cfgGuardada);
+        $('rt-estado-guardado').textContent = '';
+        renderConfig();
+    };
 
     $('rt-btn-guardar').onclick = async () => {
         $('rt-btn-guardar').disabled = true;

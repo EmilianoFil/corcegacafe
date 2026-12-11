@@ -87,6 +87,22 @@
 .rt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0 14px; }
 
 .rt-guardar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin: 0 0 16px; }
+/* Con cambios sin guardar: barra pegada al borde de abajo mientras se ven las tarjetas de config */
+.rt-guardar.rt-guardar-pendiente {
+    position: sticky; bottom: 16px; z-index: 50;
+    padding: 12px 14px 12px 18px; border-radius: 14px;
+    background: var(--white, #fff); border: 1px solid var(--lime-strong, var(--primary));
+    box-shadow: 0 10px 30px rgba(15, 23, 42, .14);
+}
+.rt-guardar.rt-guardar-pendiente #rt-estado-guardado { margin-right: auto; color: var(--text-main, #1d1d1d); font-weight: 600; font-size: .85rem; }
+.rt-guardar.rt-guardar-pendiente #rt-estado-guardado::before {
+    content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 1px;
+    background: var(--lime-strong, #f59e0b);
+}
+@media (max-width: 700px) {
+    /* encima de la barra de pestañas del celular (v3) */
+    .rt-guardar.rt-guardar-pendiente { bottom: calc(74px + env(safe-area-inset-bottom)); flex-wrap: wrap; }
+}
 
 .rt-herramientas { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
 .rt-herramientas input { flex: 1; min-width: 180px; }
