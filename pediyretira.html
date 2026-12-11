@@ -444,14 +444,31 @@
     .pronto-btn svg { width: 19px; height: 19px; }
     .pronto-btn.prim { background: var(--coral); color: var(--white); }
     .pronto-btn.sec { background: rgba(255,255,255,.08); color: var(--white); border: 1px solid rgba(255,255,255,.14); }
-    .pronto-pie { margin-top: 22px; font-size: .8rem; color: rgba(255,255,255,.5); }
-    .pronto-pie button { background: none; border: none; color: rgba(255,255,255,.8); text-decoration: underline; text-underline-offset: 3px; font-size: .8rem; padding: 6px 2px; }
+    .pronto-btn.prim { position: relative; }
+    .pronto-24 {
+        position: absolute; top: -9px; right: 14px; padding: 4px 10px; border-radius: 999px;
+        font-size: .64rem; font-weight: 800; letter-spacing: .8px; text-transform: uppercase;
+        background: #2ca66b; color: var(--white); box-shadow: 0 2px 8px rgba(0,0,0,.2);
+    }
+    .ahorro {
+        display: flex; align-items: center; gap: 14px; text-align: left; margin-top: 20px; padding: 14px 16px;
+        border-radius: 16px; background: rgba(237,112,83,.14); border: 1px solid rgba(237,112,83,.35);
+    }
+    .ahorro b { font-size: 1.9rem; font-weight: 800; color: var(--coral); letter-spacing: -.03em; line-height: 1; flex: none; }
+    .ahorro b small { display: block; font-size: .58rem; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255,255,255,.7); font-weight: 700; margin-bottom: 3px; }
+    .ahorro span { font-size: .88rem; line-height: 1.45; color: rgba(255,255,255,.85); }
+    .ahorro span strong { color: var(--white); }
+    .pronto-pie { margin-top: 26px; font-size: .74rem; color: rgba(255,255,255,.5); display: flex; align-items: center; justify-content: center; gap: 5px; }
+    .pronto-pie a { display: inline-flex; }
     @media (hover: hover) { .pronto-btn.prim:hover { filter: brightness(1.06); } .pronto-btn.sec:hover { background: rgba(255,255,255,.13); } }
     @media (prefers-reduced-motion: reduce) {
         .pronto-caballo, .pronto-polvo, .bitacora .ahora .marca::after, .pronto-cont, .pronto-cargando { animation: none; }
         .pronto-polvo { display: none; }
     }
 </style>
+<!-- Siempre en modo claro: que el navegador no lo oscurezca (Chrome, Samsung, modo noche de Brave/Dark Reader) -->
+<meta name="color-scheme" content="only light">
+<meta name="darkreader-lock">
 </head>
 <body>
 
@@ -467,6 +484,11 @@
         <h1>Estamos ensillando el caballo</h1>
         <p class="pronto-txt">Muy pronto vas a poder <em>elegir de la carta, pagar desde el celu y pasar a buscar tu pedido sin hacer fila</em>. Por ahora lo estamos probando a escondidas con el equipo: sí, hay gente pidiendo medialunas de mentira para que todo salga perfecto.</p>
 
+        <div class="ahorro">
+            <b><small>Hasta</small>25%</b>
+            <span>Pidiendo por acá vas a pagar <strong>hasta un 25% menos</strong> que en las apps de delivery.</span>
+        </div>
+
         <div class="bitacora">
             <h2>Bitácora del proyecto</h2>
             <ol>
@@ -479,17 +501,19 @@
         </div>
 
         <div class="pronto-acciones">
-            <a class="pronto-btn prim" href="/carta">Mientras tanto, mirá la carta</a>
-            <a class="pronto-btn sec" href="/tienda">
+            <a class="pronto-btn prim" href="/tienda">
+                <span class="pronto-24">Abierto 24hs</span>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5 4.5 4h15L21 9.5"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8M10 20v-5h4v5"/></svg>
-                Tienda online, abierta 24 hs
+                Tienda online
             </a>
             <a class="pronto-btn sec" href="https://www.instagram.com/corcegacafe" target="_blank" rel="noopener">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/></svg>
                 Enterate primero en Instagram
             </a>
         </div>
-        <p class="pronto-pie" id="pronto-pie">¿Sos del equipo? <button type="button" id="pronto-entrar">Entrá para probar</button></p>
+        <p class="pronto-pie">© <span id="pronto-anio"></span> Córcega Café · by
+            <a href="https://filgueira.dev" target="_blank" rel="noopener" aria-label="Filgueira.dev"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 100" height="13" aria-hidden="true"><polygon points="45,5 84,27.5 84,72.5 45,95 6,72.5 6,27.5" fill="#D94040"/><text x="45" y="70" text-anchor="middle" font-family="Arial Black,sans-serif" font-size="54" font-weight="900" fill="white">F</text><text x="100" y="76" font-family="Arial,Helvetica,sans-serif" font-size="66" font-weight="700"><tspan fill="#ffffff">Filgueira</tspan><tspan fill="#ff6b6b">.dev</tspan></text></svg></a>
+        </p>
     </div>
 </div>
 
@@ -793,9 +817,11 @@ function decidirPronto() {
     if (!ver) return;
     $('pronto-cargando').hidden = true;
     $('pronto-cont').hidden = false;
-    if (usuario) $('pronto-pie').textContent = 'Ya estás adentro: apenas abramos la tranquera, vas a poder pedir desde acá.';
+    if ($('pronto').dataset.equipo && !usuario) { delete $('pronto').dataset.equipo; despuesDeLogin = null; abrirLogin(); }
 }
-$('pronto-entrar').onclick = () => { despuesDeLogin = null; abrirLogin(); };
+$('pronto-anio').textContent = new Date().getFullYear();
+// Para el equipo sin sesión: /pediyretira?equipo abre el login (el botón se sacó de la pantalla)
+if (new URLSearchParams(location.search).has('equipo')) $('pronto').dataset.equipo = '1';
 
 // ─── Carga ──────────────────────────────────────────────────────────────────
 async function cargarConfig() {
