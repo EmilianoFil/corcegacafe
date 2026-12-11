@@ -2151,14 +2151,10 @@ function _clarusStatusBadge(orden) {
     const fuePagado = orden.estado === 'pagado' ||
         (orden.historial || []).some(h => h.estado === 'pagado');
 
-    if (status === 'synced') {
-        // Reenviar también acá: hasta dic 2026 se marcaba "Enviado" aunque no llegara.
-        // ClarusHub no duplica (idempotente por ítem), así que reenviar una que sí llegó no hace nada.
-        return `
-        <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
-            <span style="display:inline-flex;align-items:center;gap:4px;background:#eafff1;color:#1b7a50;border:1px solid #b2dfdb;border-radius:6px;padding:4px 8px;font-size:10px;font-weight:700;">✓ Enviado</span>
-            <button onclick="window.tiendaAdmin.reenviarOrdenAClarus('${orden.id}')" title="Volver a enviar (no duplica si ya está en ClarusHub)" style="background:none;color:#d86634;border:1px solid #d86634;border-radius:6px;padding:3px 8px;font-size:10px;font-weight:800;cursor:pointer;">↑ Reenviar</button>
-        </div>`;
+    // "Enviado OK" solo si ClarusHub confirmó el envío (clarusEnviadoEn). Las "synced" sin esa fecha
+    // son de antes de dic 2026, cuando se marcaba Enviado aunque no llegara: se tratan como error.
+    if (status === 'synced' && orden.clarusEnviadoEn) {
+        return `<span style="display:inline-flex;align-items:center;gap:4px;background:#eafff1;color:#1b7a50;border:1px solid #b2dfdb;border-radius:6px;padding:4px 8px;font-size:10px;font-weight:700;">✓ Enviado OK</span>`;
     }
     if (status === 'reversed') {
         return `<span style="display:inline-flex;align-items:center;gap:4px;background:#f5f5f5;color:#888;border:1px solid #ddd;border-radius:6px;padding:4px 8px;font-size:10px;font-weight:700;">↩ Revertido</span>`;
@@ -2169,14 +2165,17 @@ function _clarusStatusBadge(orden) {
     if (!fuePagado) {
         return `<span style="color:#ccc;font-size:11px;">—</span>`;
     }
-    // failed, reversal_failed, o sin campo (históricas que nunca se enviaron)
-    const label = status === 'failed' || status === 'reversal_failed' ? '✗ Error' : '— No enviado';
-    const color = status === 'failed' || status === 'reversal_failed' ? '#c0392b' : '#666';
-    const bg    = status === 'failed' || status === 'reversal_failed' ? '#ffeaea' : '#f5f5f5';
-    const border= status === 'failed' || status === 'reversal_failed' ? '#f5c6cb' : '#ddd';
+    // failed, reversal_failed, synced sin confirmar, o sin campo (históricas que nunca se enviaron)
+    const esError = status === 'failed' || status === 'reversal_failed' || status === 'synced';
+    const label = status === 'reversal_failed' ? '✗ Error al revertir' : esError ? '✗ Enviado error' : '— No enviado';
+    const color = esError ? '#c0392b' : '#666';
+    const bg    = esError ? '#ffeaea' : '#f5f5f5';
+    const border= esError ? '#f5c6cb' : '#ddd';
+    const motivo = status === 'synced' ? 'No hay confirmación de ClarusHub: reenviala' : (orden.clarusError || '');
+    const titulo = motivo.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
     return `
         <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
-            <span style="display:inline-flex;align-items:center;gap:4px;background:${bg};color:${color};border:1px solid ${border};border-radius:6px;padding:4px 8px;font-size:10px;font-weight:700;">${label}</span>
+            <span title="${titulo}" style="display:inline-flex;align-items:center;gap:4px;background:${bg};color:${color};border:1px solid ${border};border-radius:6px;padding:4px 8px;font-size:10px;font-weight:700;">${label}</span>
             <button onclick="window.tiendaAdmin.reenviarOrdenAClarus('${orden.id}')" style="background:#d86634;color:white;border:none;border-radius:6px;padding:4px 10px;font-size:10px;font-weight:800;cursor:pointer;">↑ Reenviar</button>
         </div>`;
 }

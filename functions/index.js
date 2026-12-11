@@ -1746,10 +1746,10 @@ exports.onOrderUpdated = onDocumentUpdated(
       // 2. ClarusHub — registrar/revertir ingreso (fire-and-forget para no bloquear mail)
       if (nuevoEstado === 'pagado') {
         const orderRef = event.data.after.ref;
-        await orderRef.update({ clarusStatus: 'pending' });
+        await orderRef.update({ clarusStatus: 'pending', clarusEnviadoEn: null });
         const updatedSnap = await orderRef.get();
         notifyClarusHub(orderId, updatedSnap.data())
-          .then(() => orderRef.update({ clarusStatus: 'synced', clarusError: null }))
+          .then(() => orderRef.update({ clarusStatus: 'synced', clarusError: null, clarusEnviadoEn: admin.firestore.FieldValue.serverTimestamp() }))
           .catch(e => {
             logger.warn('ClarusHub notifyClarusHub falló:', e.message);
             return orderRef.update({ clarusStatus: 'failed', clarusError: e.message });
@@ -2535,9 +2535,9 @@ exports.reenviarAClarusHub = onRequest(
       }
 
       try {
-        await orderRef.update({ clarusStatus: 'pending', clarusError: null });
+        await orderRef.update({ clarusStatus: 'pending', clarusError: null, clarusEnviadoEn: null });
         await notifyClarusHub(orderId, orderData);
-        await orderRef.update({ clarusStatus: 'synced', clarusError: null });
+        await orderRef.update({ clarusStatus: 'synced', clarusError: null, clarusEnviadoEn: admin.firestore.FieldValue.serverTimestamp() });
         res.json({ ok: true });
       } catch (e) {
         await orderRef.update({ clarusStatus: 'failed', clarusError: e.message });
