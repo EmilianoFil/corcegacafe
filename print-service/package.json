@@ -8,7 +8,7 @@
     "seco": "node servicio.js --seco",
     "preview": "node preview.js",
     "test": "node test-reglas.js",
-    "build": "pkg . --targets node18-win-x64 --output dist/CorcegaImpresora/CorcegaImpresora.exe --compress GZip",
+    "build": "pkg . --targets node18-win-x64 --output dist/CorcegaImpresora/CorcegaImpresora.exe --compress Brotli",
     "build-viejo": "pkg index.js     --targets node18-win-x64 --output corcega-print.exe     --compress GZip",
     "build-pdf": "pkg index-pdf.js --targets node18-win-x64 --output corcega-print-pdf.exe --compress GZip",
     "build-ui": "pkg index-ui.js  --targets node18-win-x64 --output corcega-print-ui.exe  --compress GZip"
