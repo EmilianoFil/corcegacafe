@@ -7,7 +7,7 @@ import { doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/fi
 import {
     INICIO_DEFAULT, ESTILOS, COLORES_ETIQUETA, LINKS, ICONOS, DIAS,
     normalizar, urlSegura, nuevoId, botonesVisibles, ahoraAR, iconoSVG,
-} from './inicio-config.js?v=7';
+} from './inicio-config.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -224,6 +224,7 @@ function cambio() {
         ? 'Hay cambios sin guardar · completá lo que falta (texto y link de los botones prendidos, carteles, horario).'
         : 'Hay cambios sin guardar.';
     $('in-barra').classList.toggle('in-pendiente', hay);
+    pegarBarra();
     $('in-contador').textContent = `${botonesVisibles(cfg).length} de ${cfg.botones.length} a la vista`;
     document.querySelectorAll('#in-lista .in-item').forEach(li => {
         const b = cfg.botones.find(x => x.id === li.dataset.id), et = li.querySelector('.in-aviso-item');
@@ -249,6 +250,29 @@ function mandarPrevia() {
     $('in-iframe')?.contentWindow?.postMessage({ tipo: 'inicio-previa', cfg }, location.origin);
 }
 
+
+// Con cambios, la barra queda fija abajo del panel (como en Retiros). Se mueve al
+// <body> mientras tanto: algún contenedor del admin tiene transform y eso
+// descoloca a position:fixed. Sin cambios vuelve a su lugar.
+let lugarBarra = null;
+function pegarBarra() {
+    const barra = $('in-barra');
+    if (!barra) return;
+    const pendiente = barra.classList.contains('in-pendiente');
+    if (pendiente && barra.parentElement !== document.body) {
+        lugarBarra = document.createComment('barra');
+        barra.replaceWith(lugarBarra);
+        document.body.appendChild(barra);
+    } else if (!pendiente && lugarBarra) {
+        lugarBarra.replaceWith(barra);
+        lugarBarra = null;
+    }
+    const main = document.querySelector('main');
+    const cel = matchMedia('(max-width: 700px)').matches;
+    if (!pendiente || !main || cel) { barra.style.left = barra.style.width = ''; return; }
+    barra.style.left = main.getBoundingClientRect().left + 'px';
+    barra.style.width = main.clientWidth + 'px';
+}
 
 // ═══ Eventos ═══════════════════════════════════════════════════════════════
 const boton = (el) => cfg.botones.find(b => b.id === el.closest('.in-item')?.dataset.id);
@@ -426,6 +450,7 @@ function enlazar() {
 
     // Guardar / descartar
     $('in-guardar').onclick = guardar;
+    addEventListener('resize', pegarBarra);
     $('in-descartar').onclick = () => {
         if (!confirm('¿Descartar los cambios sin guardar?')) return;
         cfg = JSON.parse(guardada);
