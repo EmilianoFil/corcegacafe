@@ -60,6 +60,13 @@
         background: url('css/img/wallpaper.webp') center / 600px repeat; opacity: var(--op-dibujos, .75);
     }
 
+    /* Safari (iPhone) pinta la franja de la hora con el color de lo que esté fijo arriba:
+       esta tira finita hace que tome el azul de la portada en vez del crema. */
+    .tinte-arriba {
+        position: fixed; top: 0; left: 0; right: 0; z-index: 100; pointer-events: none;
+        height: max(1px, env(safe-area-inset-top)); background: var(--dark);
+    }
+
     /* ── Portada ── */
     .portada {
         position: relative; overflow: hidden; color: var(--white); text-align: center;
@@ -231,6 +238,7 @@
 </script>
 </head>
 <body class="cargando">
+<div class="tinte-arriba" aria-hidden="true"></div>
 <a class="aviso" id="aviso" hidden></a>
 
 <header class="portada">
