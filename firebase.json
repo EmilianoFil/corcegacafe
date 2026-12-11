@@ -192,6 +192,10 @@
           "destination": "/pediyretira.html"
         },
         {
+          "source": "/muypronto",
+          "destination": "/muypronto.html"
+        },
+        {
           "source": "/inicio-nuevo",
           "destination": "/inicio-nuevo.html"
         },

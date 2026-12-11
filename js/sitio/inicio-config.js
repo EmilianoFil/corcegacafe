@@ -20,6 +20,7 @@ export const COLORES_ETIQUETA = [
 // Atajos para el campo "Link" del panel
 export const LINKS = [
     ['/carta', 'Carta'],
+    ['/muypronto', 'Pedí y retirá (muy pronto)'],
     ['/pediyretira', 'Pedí y retirá'],
     ['/registro', 'Registro al club'],
     ['/consulta-cliente', 'Tarjeta de sellos'],
@@ -72,7 +73,7 @@ export const INICIO_DEFAULT = {
     botones: [
         { id: 'carta', texto: 'Ver la carta', detalle: 'Con fotos de cada plato', url: '/carta', icono: 'carta',
           visible: true, estilo: 'destacado', etiqueta: { texto: 'Nuevo', color: 'amarillo', latido: true } },
-        { id: 'pediyretira', texto: 'Pedí y retirá', detalle: 'Pedilo desde acá y pasá a buscarlo', url: '/pediyretira', icono: 'bolsa',
+        { id: 'pediyretira', texto: 'Pedí y retirá', detalle: 'Pedilo desde acá y pasá a buscarlo', url: '/muypronto', icono: 'bolsa',
           visible: false, estilo: 'normal', etiqueta: { texto: 'Pronto', color: 'coral', latido: false } },
         { id: 'registro', texto: 'Registrate y sumá cafecitos', detalle: 'Cada café suma en el Club Córcega', url: '/registro', icono: 'cafe',
           visible: true, estilo: 'normal', etiqueta: { texto: '', color: 'amarillo', latido: false } },
