@@ -59,7 +59,7 @@ const GRUPOS = [
     { titulo: 'Tienda', items: [['tienda-dashboard', 'Ventas'], ['tienda-ordenes', 'Órdenes'], ['tienda-productos', 'Productos'], ['tienda-cupones', 'Cupones'], ['tienda-carrito-abandonado', 'Recuperar ventas']] },
     { titulo: 'Carta', items: [['carta-platos', 'Platos'], ['carta-stats', 'Estadísticas']] },
     { titulo: 'Pedí y retirá', items: [['retiros', 'Pedidos']] },
-    { titulo: 'Marketing', items: [['mails', 'Mails'], ['reviews', 'Reviews Google'], ['qrs', 'Códigos QR']] },
+    { titulo: 'Marketing', items: [['mails', 'Mails'], ['reviews', 'Reviews Google'], ['qrs', 'Códigos QR'], ['sitio-inicio', 'Inicio del sitio']] },
     { titulo: 'Ajustes', plegable: true, items: [['tienda-config', 'Tienda'], ['retiros-config', 'Retiros'], ['usuarios-panel', 'Usuarios del panel'], ['logs', 'Auditoría'], ['tools', 'Herramientas']] },
 ];
 
@@ -191,7 +191,7 @@ const DESTINOS = [
     ['retiros', 'Pedidos para retirar', 'retiro pedí take away'],
     ['retiros-config', 'Configuración de retiros', 'retiro horarios pagos platos confianza'],
     ['mails', 'Mails masivos', 'campañas'], ['reviews', 'Reviews de Google', 'reseñas'],
-    ['qrs', 'Códigos QR', ''], ['tienda-config', 'Configuración de la tienda', 'ajustes'],
+    ['qrs', 'Códigos QR', ''], ['sitio-inicio', 'Inicio del sitio', 'home botones web página principal index'], ['tienda-config', 'Configuración de la tienda', 'ajustes'],
     ['tienda-clarus', 'ClarusHub', ''], ['usuarios-panel', 'Usuarios del panel', 'permisos'],
     ['logs', 'Auditoría', 'logs'], ['tools', 'Herramientas', ''],
 ];

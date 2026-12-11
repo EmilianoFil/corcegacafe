@@ -33,6 +33,7 @@
     <!-- Cropper.js -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
     <link rel="stylesheet" href="css/admin-retiro.css?v=4">
+    <link rel="stylesheet" href="css/admin-inicio.css?v=1">
 
     <style>
         :root {
@@ -1136,6 +1137,7 @@
             <ul>
                 <li><a href="#mails"><span class="icon">📧</span> Mails Masivos</a></li>
                 <li><a href="#reviews"><span class="icon">⭐</span> Reviews Google</a></li>
+                <li><a href="#sitio-inicio"><span class="icon">🏠</span> Inicio del sitio</a></li>
                 <li><a href="#usuarios-panel"><span class="icon">🔐</span> Usuarios del panel</a></li>
                 <li><a href="#logs"><span class="icon">📜</span> Auditoría</a></li>
                 <li><a href="#tools"><span class="icon">🛠️</span> Herramientas</a></li>
@@ -3140,6 +3142,15 @@
             <div id="rt-config-app"></div>
         </section>
 
+        <!-- Inicio del sitio (botones de corcegacafe.com.ar): lo arma js/sitio/admin-inicio.js -->
+        <section id="sitio-inicio" class="section-content">
+            <div class="rt-cab">
+                <h3>Inicio del sitio</h3>
+                <span class="rt-badge rt-b-prueba">Se ve en /inicio-nuevo</span>
+            </div>
+            <div id="in-app"></div>
+        </section>
+
         <section id="qrs" class="section-content">
             <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 25px; border-bottom: 1px solid var(--border); padding-bottom: 15px;">
                 <h3 style="margin:0; font-size: 1.5rem;">Códigos QR 🔳</h3>
@@ -3565,6 +3576,8 @@
         window.usuariosAdmin = usuariosAdmin;
         import * as retiroAdmin from './js/retiro/admin-retiro.js?v=7';
         window.retiroAdmin = retiroAdmin;
+        import * as inicioAdmin from './js/sitio/admin-inicio.js?v=1';
+        window.inicioAdmin = inicioAdmin;
 
         let adminData = null;
         let chartInstance = null;
@@ -3723,6 +3736,7 @@
             if (target === 'qrs') window.qrAdmin.loadQrsTable();
             if (target === 'retiros') window.retiroAdmin.abrirPedidos();
             if (target === 'retiros-config') window.retiroAdmin.abrirConfig();
+            if (target === 'sitio-inicio') window.inicioAdmin.abrir();
         }
 
         window._navigateTo = navigateTo;
