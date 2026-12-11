@@ -2233,12 +2233,21 @@ function _populateClarusAccountSelects(accounts) {
     });
 }
 
+// Subcategorías (nivel 2) del grupo "Tienda Online" de ClarusHub. Si el grupo no existe, todas las de nivel 2.
+// Una categoría ya guardada que esté fuera del grupo se sigue mostrando, para no perderla al guardar.
+function _clarusTiendaCats(clarusCategories, savedIds = []) {
+    const norm = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '').toLowerCase();
+    const grupo = clarusCategories.find(c => c.level === 1 && norm(c.name) === 'tiendaonline');
+    const leafCats = clarusCategories.filter(c => c.level === 2);
+    if (!grupo) return leafCats;
+    return leafCats.filter(c => c.parentId === grupo.id || savedIds.includes(c.id));
+}
+
 function _buildClarusCategoryRows(corcegaCats, clarusCategories, savedMappings) {
     const container = document.getElementById('clarus-category-rows');
     if (!container) return;
 
-    // Only level-2 income categories in ClarusHub (actual bookable categories)
-    const leafCats = clarusCategories.filter(c => c.level === 2);
+    const leafCats = _clarusTiendaCats(clarusCategories, Object.values(savedMappings));
 
     if (!corcegaCats.length) {
         container.innerHTML = '<p style="color:var(--text-muted); font-size:0.85rem;">No hay categorías en Corcega.</p>';
@@ -2260,7 +2269,7 @@ function _buildClarusCategoryRows(corcegaCats, clarusCategories, savedMappings) 
 function _populateClarusFallbackSelect(clarusCategories, savedId) {
     const sel = document.getElementById('clarus-category-fallback');
     if (!sel) return;
-    const leafCats = clarusCategories.filter(c => c.level === 2);
+    const leafCats = _clarusTiendaCats(clarusCategories, [savedId]);
     sel.innerHTML = '<option value="">— sin asignar (la orden da error) —</option>' +
         leafCats.map(c => `<option value="${c.id}" ${savedId === c.id ? 'selected' : ''}>${c.name}</option>`).join('');
 }
