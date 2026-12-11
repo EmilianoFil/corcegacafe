@@ -26,26 +26,52 @@ export const LINKS = [
     ['https://www.instagram.com/corcegacafe', 'Instagram'],
 ];
 
-export const ICONOS = ['☕', '🍽️', '🛍️', '🎟️', '🧁', '🥐', '📸', '🎁', '⭐', '📍', '💬', '🎉'];
+// Íconos de línea (mismo estilo que el admin). Se guarda la clave.
+export const ICONOS = [
+    ['carta', 'Carta', '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>'],
+    ['cafe', 'Café', '<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2M10 2v2M14 2v2"/>'],
+    ['bolsa', 'Bolsa', '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>'],
+    ['tarjeta', 'Tarjeta', '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 17v2M13 11v2"/>'],
+    ['tienda', 'Tienda', '<path d="M3 9.5 4.5 4h15L21 9.5"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8M10 20v-5h4v5"/>'],
+    ['torta', 'Torta', '<path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1M2 21h20M7 8v3M12 8v3M17 8v3M7 4h.01M12 4h.01M17 4h.01"/>'],
+    ['instagram', 'Instagram', '<rect x="2.5" y="2.5" width="19" height="19" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>'],
+    ['regalo', 'Regalo', '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>'],
+    ['estrella', 'Estrella', '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>'],
+    ['corazon', 'Corazón', '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>'],
+    ['ubicacion', 'Ubicación', '<path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>'],
+    ['chat', 'Mensaje', '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>'],
+    ['calendario', 'Fecha', '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'],
+];
+// Los primeros botones se guardaron con emojis: se pasan al ícono equivalente
+const DE_EMOJI = { '🍽️': 'carta', '☕': 'cafe', '🛍️': 'bolsa', '🎟️': 'tarjeta', '🧁': 'torta', '🥐': 'torta', '📸': 'instagram', '🎁': 'regalo', '⭐': 'estrella', '🎉': 'estrella', '📍': 'ubicacion', '💬': 'chat' };
+
+/** SVG del ícono (o '' si no tiene). */
+export function iconoSVG(clave, clase = '') {
+    const ic = ICONOS.find(([k]) => k === clave);
+    return ic ? `<svg${clase ? ` class="${clase}"` : ''} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic[2]}</svg>` : '';
+}
+const iconoValido = (v) => (ICONOS.some(([k]) => k === v) ? v : DE_EMOJI[v] || '');
 
 export const DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
 
 // Lo que se ve si config/inicio todavía no existe (los botones del index actual)
 export const INICIO_DEFAULT = {
     aviso: { visible: false, texto: '', url: '' },
+    // Segundo cartel al lado del estado del café (siempre con punto verde)
+    extraEstado: { visible: true, texto: 'Tienda online 24 hs', url: '/tienda' },
     horario: { dias: [2, 3, 4, 5, 6, 0], abre: '08:00', cierra: '20:00' },
     botones: [
-        { id: 'carta', texto: 'Ver la carta', detalle: 'Con fotos de cada plato', url: '/carta', icono: '🍽️',
+        { id: 'carta', texto: 'Ver la carta', detalle: 'Con fotos de cada plato', url: '/carta', icono: 'carta',
           visible: true, estilo: 'destacado', etiqueta: { texto: 'Nuevo', color: 'amarillo', latido: true } },
-        { id: 'pediyretira', texto: 'Pedí y retirá', detalle: 'Pedilo desde acá y pasá a buscarlo', url: '/pediyretira', icono: '🛍️',
+        { id: 'pediyretira', texto: 'Pedí y retirá', detalle: 'Pedilo desde acá y pasá a buscarlo', url: '/pediyretira', icono: 'bolsa',
           visible: false, estilo: 'normal', etiqueta: { texto: 'Pronto', color: 'coral', latido: false } },
-        { id: 'registro', texto: 'Registrate y sumá cafecitos', detalle: 'Cada café suma en el Club Córcega', url: '/registro', icono: '☕',
+        { id: 'registro', texto: 'Registrate y sumá cafecitos', detalle: 'Cada café suma en el Club Córcega', url: '/registro', icono: 'cafe',
           visible: true, estilo: 'normal', etiqueta: { texto: '', color: 'amarillo', latido: false } },
-        { id: 'tarjeta', texto: 'Tu tarjeta Corceguera', detalle: 'Mirá cuántos sellos tenés', url: '/consulta-cliente', icono: '🎟️',
+        { id: 'tarjeta', texto: 'Tu tarjeta Corceguera', detalle: 'Mirá cuántos sellos tenés', url: '/consulta-cliente', icono: 'tarjeta',
           visible: true, estilo: 'normal', etiqueta: { texto: '', color: 'amarillo', latido: false } },
-        { id: 'tienda', texto: 'Tienda Córcega', detalle: 'Tortas, café y merch para llevar', url: '/tienda', icono: '🧁',
+        { id: 'tienda', texto: 'Tienda Córcega', detalle: 'Tortas, café y merch para llevar', url: '/tienda', icono: 'tienda',
           visible: true, estilo: 'normal', etiqueta: { texto: '', color: 'amarillo', latido: false } },
-        { id: 'instagram', texto: 'Seguinos en Instagram', detalle: '@corcegacafe', url: 'https://www.instagram.com/corcegacafe', icono: '📸',
+        { id: 'instagram', texto: 'Seguinos en Instagram', detalle: '@corcegacafe', url: 'https://www.instagram.com/corcegacafe', icono: 'instagram',
           visible: true, estilo: 'contorno', nuevaPestana: true, etiqueta: { texto: '', color: 'amarillo', latido: false } },
     ],
 };
@@ -81,6 +107,11 @@ export function normalizar(datos) {
             texto: texto(d.aviso?.texto, 140),
             url: urlSegura(d.aviso?.url),
         },
+        extraEstado: {
+            visible: d.extraEstado ? d.extraEstado.visible === true : base.extraEstado.visible,
+            texto: texto(d.extraEstado ? d.extraEstado.texto : base.extraEstado.texto, 40),
+            url: urlSegura(d.extraEstado ? d.extraEstado.url : base.extraEstado.url),
+        },
         horario: {
             dias: Array.isArray(h.dias) ? h.dias.filter(n => Number.isInteger(n) && n >= 0 && n <= 6) : [...base.horario.dias],
             abre: esHora(h.abre) ? h.abre : base.horario.abre,
@@ -91,7 +122,7 @@ export function normalizar(datos) {
             texto: texto(b.texto, 60),
             detalle: texto(b.detalle, 90),
             url: texto(b.url, 300),
-            icono: texto(b.icono, 8),
+            icono: iconoValido(String(b.icono ?? '').trim()),
             visible: b.visible !== false,
             estilo: valorDe(ESTILOS, b.estilo, 'normal'),
             nuevaPestana: b.nuevaPestana === true,
@@ -124,18 +155,21 @@ export function botonesVisibles(cfg, hoy = ahoraAR().iso) {
 
 const NOMBRE_DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
-/** Estado del local: { abierto, texto } según el horario cargado. */
+// "20:00" → "20 hs", "19:30" → "19:30 hs"
+const hs = (t) => `${t.endsWith(':00') ? String(Number(t.slice(0, 2))) : t} hs`;
+
+/** Estado del café: { abierto, texto } según el horario cargado. */
 export function estadoLocal(horario, ahora = ahoraAR()) {
     const { dias, abre, cierra } = horario;
-    if (!dias.length) return { abierto: false, texto: 'Horario a confirmar' };
+    if (!dias.length) return { abierto: false, texto: 'Café: horario a confirmar' };
     const abreHoy = dias.includes(ahora.dia);
-    if (abreHoy && ahora.hhmm >= abre && ahora.hhmm < cierra) return { abierto: true, texto: `Abierto ahora · hasta las ${cierra}` };
-    if (abreHoy && ahora.hhmm < abre) return { abierto: false, texto: `Cerrado · abrimos hoy a las ${abre}` };
+    if (abreHoy && ahora.hhmm >= abre && ahora.hhmm < cierra) return { abierto: true, texto: `Café abierto hasta las ${hs(cierra)}` };
+    if (abreHoy && ahora.hhmm < abre) return { abierto: false, texto: `Café cerrado · abre hoy ${hs(abre)}` };
     for (let i = 1; i <= 7; i++) {
         const d = (ahora.dia + i) % 7;
-        if (dias.includes(d)) return { abierto: false, texto: `Cerrado · abrimos ${i === 1 ? 'mañana' : `el ${NOMBRE_DIA[d]}`} a las ${abre}` };
+        if (dias.includes(d)) return { abierto: false, texto: `Café cerrado · abre ${i === 1 ? 'mañana' : `el ${NOMBRE_DIA[d]}`} ${hs(abre)}` };
     }
-    return { abierto: false, texto: 'Cerrado' };
+    return { abierto: false, texto: 'Café cerrado' };
 }
 
 /** "Mar a dom · 8 a 20 hs" */

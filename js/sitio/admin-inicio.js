@@ -6,8 +6,8 @@ import { db, auth } from '../firebase-config.js';
 import { doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import {
     INICIO_DEFAULT, ESTILOS, COLORES_ETIQUETA, LINKS, ICONOS, DIAS,
-    normalizar, urlSegura, nuevoId, botonesVisibles, ahoraAR,
-} from './inicio-config.js?v=1';
+    normalizar, urlSegura, nuevoId, botonesVisibles, ahoraAR, iconoSVG,
+} from './inicio-config.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -47,14 +47,22 @@ function montar() {
             </div>
 
             <div class="card in-card">
-                <h4>Horario del local</h4>
-                <p class="in-desc">Se usa para el cartel "Abierto ahora / Cerrado" y en "Dónde estamos".</p>
+                <h4>Horario y carteles de arriba</h4>
+                <p class="in-desc">El horario arma el cartel "Café abierto / cerrado" y la línea de "Dónde estamos".</p>
                 <div class="in-dias" id="in-dias" role="group" aria-label="Días que abre">
                     ${DIAS.map(([n, t]) => `<button type="button" data-dia="${n}">${t}</button>`).join('')}
                 </div>
                 <div class="in-grid">
                     <div class="input-group"><label for="in-abre">Abre</label><input type="time" id="in-abre"></div>
                     <div class="input-group"><label for="in-cierra">Cierra</label><input type="time" id="in-cierra"></div>
+                </div>
+                <div class="in-fila in-separada">
+                    <div class="in-fila-txt"><div class="in-tit">Segundo cartel</div><p class="in-desc">Va al lado del de "Café abierto", siempre con punto verde. Ej: "Tienda online 24 hs".</p></div>
+                    ${switchHTML('id="in-extra-on"', 'Mostrar el segundo cartel')}
+                </div>
+                <div class="in-grid" id="in-extra-campos">
+                    <div class="input-group"><label for="in-extra-texto">Texto</label><input id="in-extra-texto" maxlength="40" placeholder="Tienda online 24 hs"></div>
+                    <div class="input-group"><label for="in-extra-url">Link (opcional)</label><input id="in-extra-url" placeholder="/tienda"><small class="in-error" id="in-extra-url-err"></small></div>
                 </div>
             </div>
 
@@ -92,7 +100,7 @@ function itemHTML(b, i) {
                 <button type="button" data-accion="bajar" aria-label="Bajar ${esc(b.texto)}" ${i === n - 1 ? 'disabled' : ''}>↓</button>
             </div>
             <button type="button" class="in-resumen" data-accion="abrir" aria-expanded="${abierto === b.id}">
-                <span class="in-ico">${esc(b.icono) || '•'}</span>
+                <span class="in-ico">${iconoSVG(b.icono)}</span>
                 <span class="in-res-txt">
                     <b>${esc(b.texto) || '<em>Sin texto</em>'}</b>
                     <small>${esc(b.url) || 'Sin link'}</small>
@@ -129,8 +137,8 @@ function editorHTML(b, linkPreset, urlOk) {
 
             <div class="input-group"><label>Ícono</label>
                 <div class="in-iconos">
-                    ${ICONOS.map(ic => `<button type="button" data-icono="${ic}" aria-pressed="${ic === b.icono}">${ic}</button>`).join('')}
-                    <input data-campo="icono" maxlength="8" value="${esc(b.icono)}" aria-label="Otro emoji" placeholder="Otro">
+                    ${ICONOS.map(([k, t]) => `<button type="button" data-icono="${k}" aria-pressed="${k === b.icono}" aria-label="${t}" title="${t}">${iconoSVG(k)}</button>`).join('')}
+                    <button type="button" data-icono="" aria-pressed="${!b.icono}" class="in-sin-ico" title="Sin ícono">Sin ícono</button>
                 </div>
             </div>
 
@@ -173,6 +181,10 @@ function renderOtros() {
     $('in-aviso-url').value = cfg.aviso.url;
     $('in-aviso-campos').hidden = !cfg.aviso.visible;
     document.querySelectorAll('#in-dias button').forEach(b => b.setAttribute('aria-pressed', cfg.horario.dias.includes(Number(b.dataset.dia))));
+    $('in-extra-on').checked = cfg.extraEstado.visible;
+    $('in-extra-texto').value = cfg.extraEstado.texto;
+    $('in-extra-url').value = cfg.extraEstado.url;
+    $('in-extra-campos').hidden = !cfg.extraEstado.visible;
     $('in-abre').value = cfg.horario.abre;
     $('in-cierra').value = cfg.horario.cierra;
 }
@@ -180,12 +192,13 @@ function renderOtros() {
 // Estado de guardado + vista previa (se llama después de cada cambio)
 function cambio() {
     const errores = cfg.botones.some(b => b.visible && (!b.texto || !urlSegura(b.url)))
-        || (cfg.aviso.visible && !cfg.aviso.texto) || cfg.horario.abre >= cfg.horario.cierra;
+        || (cfg.aviso.visible && !cfg.aviso.texto) || (cfg.extraEstado.visible && !cfg.extraEstado.texto.trim())
+        || cfg.horario.abre >= cfg.horario.cierra;
     const hay = JSON.stringify(cfg) !== guardada;
     $('in-guardar').disabled = !hay || errores;
     $('in-descartar').hidden = !hay;
     $('in-estado').textContent = !hay ? '' : errores
-        ? 'Hay cambios sin guardar · completá texto y link de los botones prendidos (y revisá el horario).'
+        ? 'Hay cambios sin guardar · completá lo que falta (texto y link de los botones prendidos, carteles, horario).'
         : 'Hay cambios sin guardar.';
     $('in-barra').classList.toggle('in-pendiente', hay);
     ubicarBarra();
@@ -242,7 +255,7 @@ function enlazar() {
         const ic = e.target.closest('[data-icono]');
         const es = e.target.closest('[data-estilo]');
         const accion = e.target.closest('[data-accion]')?.dataset.accion;
-        if (ic) { b.icono = ic.dataset.icono; renderLista({ id: b.id, sel: `[data-icono="${b.icono}"]` }); return cambio(); }
+        if (ic) { b.icono = ic.dataset.icono; renderLista({ id: b.id, sel: `[data-icono="${b.icono}"]` }); return cambio(); }   // '' = sin ícono
         if (es) { b.estilo = es.dataset.estilo; renderLista({ id: b.id, sel: `[data-estilo="${b.estilo}"]` }); return cambio(); }
         if (!accion) return;
         if (accion === 'abrir') { abierto = abierto === b.id ? null : b.id; renderLista({ id: b.id, sel: '.in-resumen' }); return; }
@@ -268,7 +281,7 @@ function enlazar() {
         const b = boton(e.target), campo = e.target.dataset.campo;
         if (!b || !campo) return;
         const v = e.target.value;
-        if (campo === 'texto' || campo === 'detalle' || campo === 'url' || campo === 'icono') b[campo] = v.trim() ? v : '';
+        if (campo === 'texto' || campo === 'detalle' || campo === 'url') b[campo] = v.trim() ? v : '';
         else if (campo === 'etiquetaTexto') b.etiqueta.texto = v;
         else return;
         // Resumen de la fila al día sin redibujar el editor
@@ -279,7 +292,6 @@ function enlazar() {
             fila.querySelector('[data-campo="linkPreset"]').value = LINKS.some(([u]) => u === v) ? v : '';
             fila.querySelector('[data-campo="url"] + .in-error').textContent = v && !urlSegura(v) ? 'Usá una ruta del sitio (/carta) o un link https://' : '';
         }
-        if (campo === 'icono') fila.querySelector('.in-ico').textContent = v || '•';
         cambio();
     });
     lista.addEventListener('change', (e) => {
@@ -292,10 +304,10 @@ function enlazar() {
         else if (campo === 'latido') b.etiqueta.latido = t.checked;
         else if (campo === 'nuevaPestana') b.nuevaPestana = t.checked;
         else if (campo === 'desde' || campo === 'hasta') b[campo] = t.value;
-        else if (['texto', 'detalle', 'url', 'icono', 'etiquetaTexto'].includes(campo)) {
+        else if (['texto', 'detalle', 'url', 'etiquetaTexto'].includes(campo)) {
             // Al salir del campo solo se limpian espacios: sin redibujar, para no
             // comerse el click que el usuario está haciendo en otro lado
-            b.texto = b.texto.trim(); b.detalle = b.detalle.trim(); b.url = b.url.trim(); b.icono = b.icono.trim();
+            b.texto = b.texto.trim(); b.detalle = b.detalle.trim(); b.url = b.url.trim();
             b.etiqueta.texto = b.etiqueta.texto.trim();
             return cambio();
         }
@@ -345,7 +357,7 @@ function enlazar() {
     });
 
     $('in-agregar').onclick = () => {
-        const b = normalizar({ botones: [{ id: nuevoId(), texto: '', url: '', icono: '⭐', visible: true, estilo: 'normal' }] }).botones[0];
+        const b = normalizar({ botones: [{ id: nuevoId(), texto: '', url: '', icono: 'estrella', visible: true, estilo: 'normal' }] }).botones[0];
         cfg.botones.push(b);
         abierto = b.id;
         renderLista({ id: b.id, sel: '[data-campo="texto"]' });
@@ -359,6 +371,16 @@ function enlazar() {
         const v = e.target.value.trim();
         cfg.aviso.url = urlSegura(v);
         $('in-aviso-url-err').textContent = v && !cfg.aviso.url ? 'Usá una ruta del sitio (/tienda) o un link https://' : '';
+        cambio();
+    };
+
+    // Segundo cartel
+    $('in-extra-on').onchange = (e) => { cfg.extraEstado.visible = e.target.checked; $('in-extra-campos').hidden = !e.target.checked; cambio(); };
+    $('in-extra-texto').oninput = (e) => { cfg.extraEstado.texto = e.target.value; cambio(); };
+    $('in-extra-url').oninput = (e) => {
+        const v = e.target.value.trim();
+        cfg.extraEstado.url = urlSegura(v);
+        $('in-extra-url-err').textContent = v && !cfg.extraEstado.url ? 'Usá una ruta del sitio (/tienda) o un link https://' : '';
         cambio();
     };
 
