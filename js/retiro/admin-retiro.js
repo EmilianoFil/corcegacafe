@@ -493,6 +493,15 @@ function validar() {
     // Con cambios pendientes la barra queda fija abajo de la pantalla, para no olvidarse de guardar
     $('rt-barra-guardar').classList.toggle('rt-guardar-pendiente', cambio);
     $('rt-btn-descartar').hidden = !cambio;
+    ubicarBarraGuardar();
+}
+
+// La barra fija ocupa justo el ancho del panel derecho (<main>), sin tapar el menú ni la barra de scroll
+function ubicarBarraGuardar() {
+    const barra = $('rt-barra-guardar'), main = document.querySelector('main');
+    if (!barra || !main || !barra.classList.contains('rt-guardar-pendiente')) return;
+    barra.style.left = main.getBoundingClientRect().left + 'px';
+    barra.style.width = main.clientWidth + 'px';
 }
 
 function bindConfig() {
@@ -558,6 +567,9 @@ function bindConfig() {
         }
         validar();
     };
+    const main = document.querySelector('main');
+    if (main && window.ResizeObserver) new ResizeObserver(ubicarBarraGuardar).observe(main);
+    else window.addEventListener('resize', ubicarBarraGuardar);
     window.addEventListener('beforeunload', (ev) => { if (iniciadoConfig && JSON.stringify(cfg) !== cfgGuardada) ev.preventDefault(); });
 }
 
