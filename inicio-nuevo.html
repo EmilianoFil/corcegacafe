@@ -209,6 +209,11 @@
     // Métricas (no en la vista previa del admin)
     window.ES_PREVIA = new URLSearchParams(location.search).has('previa');
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    // Al refrescar deslizando hacia abajo, algunos navegadores del iPhone dejan la página corrida
+    // unos px y la portada queda tapada: al terminar de cargar, volver al tope.
+    if (!window.ES_PREVIA) addEventListener('pageshow', () => {
+        if (!location.hash) requestAnimationFrame(() => scrollTo(0, 0));
+    });
     if (!window.ES_PREVIA) {
         (function (c, l, a, r, i, t, y) {
             c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
