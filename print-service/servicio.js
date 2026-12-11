@@ -14,6 +14,9 @@
  *     3. queda corriendo escondido (sin ventana) y
  *     4. abre el panel http://localhost:3737 (cola, reimprimir, ticket de prueba).
  *   Si ya estaba corriendo, el doble clic solo abre el panel.
+ *   Si no logra arrancar escondido, sigue funcionando EN ESA VENTANA (plan B).
+ *   Al prender la PC: Startup\CorcegaImpresora.cmd → CorcegaImpresora.exe --inicio
+ *   (lanza la copia escondida y se cierra). Sin wscript/VBS: en algunas PCs está bloqueado.
  *   Desinstalar: CorcegaImpresora.exe --desinstalar  (o Desinstalar.bat)
  *
  * En la Mac, para probar sin imprimir ni tocar Firestore:
@@ -28,7 +31,7 @@ const { exec, execFile, spawn } = require('child_process');
 
 const { fechaHoraAR, horaAR, pesos } = require('./formato.js');
 
-const VERSION = '3.0.0';
+const VERSION = '3.0.1';
 const NOMBRE_EXE = 'CorcegaImpresora';
 const PUERTO_PANEL = 3737;
 const URL_PANEL = `http://localhost:${PUERTO_PANEL}`;
@@ -37,6 +40,9 @@ const ARGS        = process.argv.slice(2);
 const SECO        = ARGS.includes('--seco');
 const OCULTO      = ARGS.includes('--oculto');
 const DESINSTALAR = ARGS.includes('--desinstalar');
+const INICIO      = ARGS.includes('--inicio');     // lo usa el .cmd del Inicio de Windows
+// Para probar el lanzador en la Mac (se saltean los pasos propios de Windows)
+const FORZAR_LANZADOR = process.env.CORCEGA_FORZAR_LANZADOR === '1';
 const ES_WIN      = process.platform === 'win32';
 const ES_EXE      = !!process.pkg;
 
@@ -44,11 +50,14 @@ const BASE_DIR = ES_EXE ? path.dirname(process.execPath) : __dirname;
 const CFG_PATH = path.join(BASE_DIR, 'config.json');
 const KEY_PATH = path.join(BASE_DIR, 'serviceAccountKey.json');
 const LOG_FILE = path.join(BASE_DIR, SECO ? 'imprimir-seco.log' : 'imprimir.log');
+// Lo que la copia escondida escriba en pantalla (incluye errores antes de poder loguear)
+const ARRANQUE_LOG = path.join(BASE_DIR, 'arranque.log');
 
 const STARTUP_DIR = ES_WIN && process.env.APPDATA
     ? path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup')
     : null;
-const VBS_INICIO = STARTUP_DIR ? path.join(STARTUP_DIR, `${NOMBRE_EXE}.vbs`) : null;
+const CMD_INICIO = STARTUP_DIR ? path.join(STARTUP_DIR, `${NOMBRE_EXE}.cmd`) : null;
+const VBS_VIEJO  = STARTUP_DIR ? path.join(STARTUP_DIR, `${NOMBRE_EXE}.vbs`) : null; // v3.0.0
 
 // ─── LOG ─────────────────────────────────────────────────────────────────────
 function log(msg) {
@@ -99,6 +108,7 @@ async function esperarCierre(maxMs = 10000) {
 }
 
 function abrirPanel() {
+    if (FORZAR_LANZADOR && !ES_WIN) return;   // pruebas en la Mac: no abrir el navegador
     if (ES_WIN) exec(`start "" "${URL_PANEL}"`);
     else if (process.platform === 'darwin') exec(`open "${URL_PANEL}"`);
 }
@@ -110,21 +120,25 @@ function esperarEnter(codigo = 0) {
 }
 
 // ─── INICIO DE WINDOWS ───────────────────────────────────────────────────────
-/** Crea el .vbs del Inicio de Windows que lanza el .exe escondido */
+/**
+ * Crea Startup\CorcegaImpresora.cmd: al prender la PC abre el .exe minimizado con
+ * --inicio, que lanza la copia escondida y se cierra (la ventanita dura 1-2 segundos).
+ */
 function instalarInicio() {
-    if (!VBS_INICIO) throw new Error('No se encontro la carpeta de Inicio de Windows');
+    if (!CMD_INICIO) throw new Error('No se encontro la carpeta de Inicio de Windows');
     const exe = process.execPath.replace(/"/g, '');
     const dir = path.dirname(exe);
-    const vbs = [
-        "' Corcega Cafe - comandera. Lo crea CorcegaImpresora.exe; para sacarlo usar Desinstalar.bat",
-        'Set s = CreateObject("WScript.Shell")',
-        `s.CurrentDirectory = "${dir}"`,
-        `s.Run """${exe}"" --oculto", 0, False`,
+    const cmd = [
+        '@echo off',
+        'chcp 65001 >nul',
+        'rem Corcega Cafe - comandera. Lo crea CorcegaImpresora.exe; para sacarlo usar Desinstalar.bat',
+        `cd /d "${dir}"`,
+        `start "" /min "${exe}" --inicio`,
         '',
     ].join('\r\n');
     fs.mkdirSync(STARTUP_DIR, { recursive: true });
-    // UTF-16 con BOM: así funcionan carpetas con tildes ("Córcega")
-    fs.writeFileSync(VBS_INICIO, Buffer.concat([Buffer.from([0xFF, 0xFE]), Buffer.from(vbs, 'utf16le')]));
+    fs.writeFileSync(CMD_INICIO, cmd, 'utf8');
+    if (VBS_VIEJO && fs.existsSync(VBS_VIEJO)) { try { fs.unlinkSync(VBS_VIEJO); } catch (_) {} }
 }
 
 /** Saca del Inicio de Windows los arranques de las versiones viejas */
@@ -151,9 +165,42 @@ function cerrarVersionesViejas() {
     });
 }
 
+/** Lanza una copia del .exe sin ventana, que sigue viva aunque se cierre esta */
 function lanzarOculto() {
-    const hijo = spawn('wscript.exe', [VBS_INICIO], { detached: true, stdio: 'ignore', windowsHide: true });
+    let salida = 'ignore';
+    try {
+        if (fs.existsSync(ARRANQUE_LOG) && fs.statSync(ARRANQUE_LOG).size > 1024 * 1024) fs.unlinkSync(ARRANQUE_LOG);
+        salida = fs.openSync(ARRANQUE_LOG, 'a');
+    } catch (_) {}
+    // El .exe (pkg) le pone PKG_EXECPATH a TODO proceso hijo, y con eso el hijo arranca
+    // como "node" pelado y toma el 1er argumento como script. Por eso se le pasa la
+    // ruta de este mismo archivo (dentro del .exe) y después --oculto. (En la 3.0.0
+    // el wscript heredaba esa variable y la copia escondida moría sin dejar log.)
+    const args = [__filename, '--oculto'];
+    if (SECO) args.push('--seco');
+    const hijo = spawn(process.execPath, args, {
+        cwd: BASE_DIR, detached: true, windowsHide: true, stdio: ['ignore', salida, salida],
+    });
+    hijo.on('error', (e) => log(`ERR  no se pudo lanzar la copia escondida: ${e.message}`));
     hijo.unref();
+    if (typeof salida === 'number') { try { fs.closeSync(salida); } catch (_) {} }
+    return hijo;
+}
+
+function ultimasLineas(archivo, n) {
+    try { return fs.readFileSync(archivo, 'utf8').trim().split(/\r?\n/).filter(Boolean).slice(-n); }
+    catch (_) { return []; }
+}
+
+/** Al prender la PC (desde el .cmd del Inicio): lanza la copia escondida y se cierra */
+async function arranqueInicio() {
+    log(`Inicio de Windows: arrancando la comandera v${VERSION}...`);
+    const corriendo = await consultarInstancia();
+    if (corriendo && corriendo.version === VERSION) { log('     ya estaba funcionando'); return process.exit(0); }
+    if (corriendo) { await pedirQueSeCierre(); await esperarCierre(); }
+    lanzarOculto();
+    await sleep(1500);
+    process.exit(0);
 }
 
 function validarArchivos() {
@@ -197,36 +244,50 @@ async function lanzador() {
         await esperarCierre();
     }
 
-    console.log('  Cerrando versiones viejas de la impresora...');
-    const cerrados = await cerrarVersionesViejas();
-    if (cerrados.length) console.log('    Cerradas: ' + cerrados.join(', '));
-    const quitados = quitarArranquesViejos();
-    if (quitados.length) console.log('    Quitadas del inicio: ' + quitados.join(', '));
+    let inicioOk = true;
+    if (ES_WIN) {
+        console.log('  Cerrando versiones viejas de la impresora...');
+        const cerrados = await cerrarVersionesViejas();
+        if (cerrados.length) console.log('    Cerradas: ' + cerrados.join(', '));
+        const quitados = quitarArranquesViejos();
+        if (quitados.length) console.log('    Quitadas del inicio: ' + quitados.join(', '));
 
-    try {
-        instalarInicio();
-        console.log('  OK  Arranca solo cada vez que se prende la PC.');
-    } catch (e) {
-        console.log('  ERROR: no se pudo agregar al inicio de Windows: ' + e.message);
-        return esperarEnter(1);
+        try {
+            instalarInicio();
+            console.log('  OK  Arranca solo cada vez que se prende la PC.');
+        } catch (e) {
+            inicioOk = false;
+            console.log('  OJO: no se pudo agregar al inicio de Windows: ' + e.message);
+        }
     }
 
-    console.log('  Iniciando el servicio...');
-    lanzarOculto();
-    const fin = Date.now() + 25000;
+    console.log('  Iniciando el servicio (puede tardar unos segundos)...');
+    log(`Lanzador v${VERSION}: iniciando la copia escondida`);
+    const hijo = lanzarOculto();
+    let murio = null;
+    hijo.on('exit', (code) => { murio = code; });
+    const fin = Date.now() + 45000;
     let estado = null;
-    while (Date.now() < fin && estado?.version !== VERSION) { await sleep(700); estado = await consultarInstancia(); }
+    while (Date.now() < fin && estado?.version !== VERSION && murio === null) { await sleep(700); estado = await consultarInstancia(); }
 
     if (estado?.version !== VERSION) {
-        console.log('\n  ERROR: el servicio no arranco. Ultimas lineas de imprimir.log:\n');
-        try {
-            fs.readFileSync(LOG_FILE, 'utf8').trim().split('\n').slice(-12).forEach(l => console.log('    ' + l));
-        } catch (_) { console.log('    (no hay log)'); }
-        return esperarEnter(1);
+        console.log(`\n  No pude dejarlo funcionando escondido${murio !== null ? ` (se cerro con codigo ${murio})` : ''}.`);
+        const lineas = [...ultimasLineas(ARRANQUE_LOG, 8), ...ultimasLineas(LOG_FILE, 8)];
+        if (lineas.length) { console.log('  Ultimas lineas del registro:'); lineas.forEach(l => console.log('    ' + l)); }
+        log(`ERR  la copia escondida no arranco${murio !== null ? ` (codigo ${murio})` : ''}; sigue en la ventana`);
+        console.log('');
+        console.log('  ************************************************************');
+        console.log('  *  PLAN B: la comandera funciona EN ESTA VENTANA.           *');
+        console.log('  *  NO LA CIERRES (minimizala). Si la cerras, no se imprime. *');
+        console.log('  *  Mandale una foto de esta pantalla a Emiliano.            *');
+        console.log('  ************************************************************');
+        console.log('');
+        return arrancarServicio({ enVentana: true });
     }
 
     console.log('');
     console.log('  LISTO! La comandera quedo funcionando en segundo plano.');
+    if (!inicioOk) console.log('  OJO: NO quedo en el inicio de Windows; al reiniciar la PC hay que abrirla a mano.');
     console.log('  Ya podes cerrar esta ventana: el servicio sigue andando.');
     console.log(`  Para ver la cola o reimprimir: doble clic de nuevo en ${NOMBRE_EXE}.exe`);
     console.log('');
@@ -237,8 +298,9 @@ async function lanzador() {
 
 async function desinstalar() {
     console.log('\n  Desinstalando la comandera de Corcega...');
-    if (VBS_INICIO && fs.existsSync(VBS_INICIO)) { fs.unlinkSync(VBS_INICIO); console.log('  OK  Ya no arranca con la PC.'); }
-    else console.log('  No estaba en el inicio de Windows.');
+    const arranques = [CMD_INICIO, VBS_VIEJO].filter(f => f && fs.existsSync(f));
+    arranques.forEach(f => fs.unlinkSync(f));
+    console.log(arranques.length ? '  OK  Ya no arranca con la PC.' : '  No estaba en el inicio de Windows.');
     if (await consultarInstancia()) { await pedirQueSeCierre(); await esperarCierre(); console.log('  OK  Servicio detenido.'); }
     console.log('\n  OJO: mientras este desinstalado, los pedidos NO se imprimen.');
     esperarEnter(0);
@@ -247,7 +309,8 @@ async function desinstalar() {
 // ═════════════════════════════════════════════════════════════════════════════
 // SERVICIO
 // ═════════════════════════════════════════════════════════════════════════════
-function arrancarServicio() {
+function arrancarServicio({ enVentana = false } = {}) {
+    log(`Arrancando servicio v${VERSION} (pid ${process.pid}${ARGS.length ? ', ' + ARGS.join(' ') : ''})`);
     const admin = require('firebase-admin');
     const { EscposBuilder, ConsoleBuilder } = require('./escpos.js');
     const { generarTicket, motivoNoImprimir, msDe, ESTADOS_ESCUCHADOS } = require('./ticket.js');
@@ -577,7 +640,7 @@ function arrancarServicio() {
         log(`=== Comandera Corcega v${VERSION} ${SECO ? '(SECO: no imprime ni marca nada) ' : ''}— impresora ${impresora.descripcion} — panel ${URL_PANEL}`);
         if (IMPRIMIR_TIENDA) escuchar('tienda');
         if (IMPRIMIR_RETIROS) { escucharConfigRetiro(); escuchar('retiro'); }
-        if (!OCULTO && !ES_WIN && !SECO) abrirPanel();
+        if (enVentana || (!OCULTO && !ES_WIN && !SECO)) abrirPanel();
     });
 
     // Latido: cada 10 minutos deja una línea en el log para saber que estaba vivo
@@ -588,6 +651,7 @@ process.on('uncaughtException',  err => log(`ERR  ${err.stack || err.message}`))
 process.on('unhandledRejection', r   => log(`ERR  ${r && r.stack ? r.stack : r}`));
 
 // ─── ARRANQUE ────────────────────────────────────────────────────────────────
-if (DESINSTALAR)                      desinstalar();
-else if (ES_EXE && ES_WIN && !OCULTO) lanzador();
-else                                  arrancarServicio();
+if (DESINSTALAR)                                         desinstalar();
+else if (INICIO)                                         arranqueInicio();
+else if (!OCULTO && ((ES_EXE && ES_WIN) || FORZAR_LANZADOR)) lanzador();
+else                                                     arrancarServicio();

@@ -30,8 +30,14 @@ GENERAR EL .EXE (desde la Mac)
 CÓMO FUNCIONA EN WINDOWS
   Doble clic → cierra versiones viejas (corcega-print*.exe y node index*.js),
   borra sus arranques de la carpeta Inicio, crea
-  %APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\CorcegaImpresora.vbs
-  (lanza el .exe escondido con --oculto) y abre el panel.
+  %APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\CorcegaImpresora.cmd
+  (abre el .exe con --inicio, que lanza la copia escondida --oculto y se cierra)
+  y abre el panel. Si la copia escondida no arranca en 45 s, sigue funcionando
+  en la ventana del doble clic ("PLAN B").
+  OJO pkg: el .exe le pone PKG_EXECPATH a todo proceso hijo; para lanzarse a sí
+  mismo hay que pasar la ruta del script (ver lanzarOculto). La 3.0.0 usaba un
+  .vbs + wscript que heredaba esa variable y la copia escondida moría sin log.
+  Probar el lanzador en la Mac: CORCEGA_FORZAR_LANZADOR=1 ./binario-mac --seco
   Una sola instancia: la que tiene el puerto 3737.
   Desinstalar: Desinstalar.bat (= CorcegaImpresora.exe --desinstalar).
 

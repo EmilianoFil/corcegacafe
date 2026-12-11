@@ -1,4 +1,4 @@
-﻿COMANDERA CÓRCEGA CAFÉ — versión 3
+﻿COMANDERA CÓRCEGA CAFÉ — versión 3.0.1
 =====================================
 
 Imprime solo en la comandera:
@@ -20,6 +20,9 @@ INSTALAR (una sola vez)
        · deja la comandera nueva arrancando sola cada vez que se prende la PC,
        · la deja funcionando escondida (sin ventana),
        · y abre el panel en el navegador.
+   - Si en vez de "LISTO!" aparece un cartel de "PLAN B", la comandera
+     igual funciona, pero EN ESA VENTANA: no la cierres (minimizala) y
+     mandale una foto a Emiliano.
 
 3. En el panel, tocá "Imprimir ticket de prueba". Tiene que salir un ticket
    que dice PRUEBA OK.
@@ -30,7 +33,8 @@ INSTALAR (una sola vez)
 -------------------------------------
 USO DIARIO
 -------------------------------------
-No hay que hacer nada: arranca sola al prender la PC.
+No hay que hacer nada: arranca sola al prender la PC (aparece un segundo
+una ventanita negra minimizada y se cierra sola: es normal).
 Para ver la cola, reimprimir un ticket o imprimir una prueba:
   doble clic en CorcegaImpresora.exe (abre el panel), o entrar a
   http://localhost:3737 en el navegador de esa PC.
@@ -53,4 +57,5 @@ CorcegaImpresora.exe     el programa
 config.json              nombre de la impresora y opciones
 serviceAccountKey.json   llave de acceso a Firebase (¡privada! no compartir)
 imprimir.log             registro (se crea solo)
+arranque.log             registro del arranque escondido (se crea solo)
 Desinstalar.bat          saca el arranque automático y detiene la comandera
