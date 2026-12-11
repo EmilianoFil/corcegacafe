@@ -9,7 +9,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { textoComanda, etiquetaDia } from './comanda.js?v=2';
 
-// Debe coincidir con CONFIG_DEFAULT de retirar.html y functions/retiro.js
+// Debe coincidir con CONFIG_DEFAULT de pediyretira.html y functions/retiro.js
 const CONFIG_DEFAULT = {
     activo: true,
     modo: 'simulacion',
@@ -22,7 +22,7 @@ const CONFIG_DEFAULT = {
     intervaloMin: 15,
     diasAdelante: 1,
     avisoDemora: 'Lo vamos a tener listo para ese horario, pero si hay mucho movimiento puede demorar unos minutitos más. ¡Gracias por la paciencia!',
-    // Destacado arriba de todo en /retirar-v2. hasta: 'YYYY-MM-DD' (solo ese día) o '' (hasta que se cambie)
+    // Destacado arriba de todo en /pediyretira. hasta: 'YYYY-MM-DD' (solo ese día) o '' (hasta que se cambie)
     sugerencia: { platoId: '', texto: '', hasta: '' },
     // La comandera del local (print-service) imprime también los simulados, con cartel "NO PREPARAR"
     imprimirSimulados: false,
@@ -314,7 +314,7 @@ function montarConfig() {
             <div class="rt-txt"><div class="rt-tit">Imprimir los simulados</div><div class="rt-sub" id="rt-sub-imprimir-sim"></div></div>
             ${switchHTML('rt-cfg-imprimir-sim', 'Imprimir los pedidos simulados en la comandera')}
         </div>
-        <div class="rt-aviso rt-aviso-warn" id="rt-aviso-acceso" hidden>Ojo: con "Todos los clientes" cualquier persona con cuenta puede entrar a /retirar y hacer pedidos.</div>
+        <div class="rt-aviso rt-aviso-warn" id="rt-aviso-acceso" hidden>Ojo: con "Todos los clientes" cualquier persona con cuenta puede entrar a /pediyretira y hacer pedidos.</div>
     </div>
 
     <div class="card rt-card">

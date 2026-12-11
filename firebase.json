@@ -175,12 +175,8 @@
           "destination": "/carta-test.html"
         },
         {
-          "source": "/retirar",
-          "destination": "/retirar.html"
-        },
-        {
-          "source": "/retirar-v2",
-          "destination": "/retirar-v2.html"
+          "source": "/pediyretira",
+          "destination": "/pediyretira.html"
         },
         {
           "source": "/checkout",
@@ -332,6 +328,26 @@
           "source": "/admin/",
           "destination": "https://admin.corcegacafe.com.ar/admin.html",
           "type": 301
+        },
+        {
+          "source": "/retirar",
+          "destination": "/pediyretira",
+          "type": 302
+        },
+        {
+          "source": "/retirar.html",
+          "destination": "/pediyretira",
+          "type": 302
+        },
+        {
+          "source": "/retirar-v2",
+          "destination": "/pediyretira",
+          "type": 302
+        },
+        {
+          "source": "/retirar-v2.html",
+          "destination": "/pediyretira",
+          "type": 302
         }
       ]
     }

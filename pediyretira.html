@@ -3,16 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Pedí y retirá · nuevo diseño (prueba) | Córcega Café</title>
+<title>Pedí y retirá | Córcega Café</title>
+<meta name="description" content="Pedí desde el celu y pasá a retirar por Córcega Café, Av. Donato Álvarez 309, Caballito.">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="favicon.ico" type="image/x-icon">
 <link href="https://fonts.googleapis.com/css2?family=Syncopate:wght@400;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-    /* Prototipo v2 de "Pedí y retirá" con estilo de tienda online:
+    /* "Pedí y retirá" (corcegacafe.com.ar/pediyretira) con estilo de tienda online:
        portada con fotos, "los más queridos", buscador + pestañas fijas,
        tarjetas con foto y botón +, detalle del plato y carrito lateral.
-       Misma lógica y backend que retirar.html (config/retiro,
+       Backend: config/retiro,
        carta_platos.paraRetirar, función crearPedidoRetiro). */
     :root {
         --dark:   #01323f;
@@ -637,7 +638,7 @@ const crearPedidoRetiro = httpsCallable(getFunctions(app, 'us-central1'), 'crear
 // Mismos emails maestros que js/admin-guard.js
 const ADMIN_EMAILS = ['emilianofilgueira@gmail.com', 'lemacafesrl@gmail.com'];
 
-// Igual que retirar.html (si config/retiro todavía no existe)
+// Igual que functions/retiro.js (si config/retiro todavía no existe)
 const CONFIG_DEFAULT = {
     activo: true,
     modo: 'simulacion',
@@ -1035,7 +1036,7 @@ function actualizarCarrito() {
     $('barra-total').textContent = pesos(totalCarrito());
 }
 
-// ─── Horarios de retiro (igual que retirar.html) ────────────────────────────
+// ─── Horarios de retiro (misma regla que functions/retiro.js) ─────────────────────────
 const aMin = (hhmm) => { const [h, m] = String(hhmm).split(':').map(Number); return h * 60 + (m || 0); };
 const aHHMM = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 const isoDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

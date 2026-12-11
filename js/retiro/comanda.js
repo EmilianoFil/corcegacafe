@@ -1,5 +1,5 @@
 // Vista previa de la comanda de "Pedí y retirá" (texto monoespaciado).
-// La usan retirar.html (confirmación) y el admin (js/retiro/admin-retiro.js, "Ver comanda").
+// La usan pediyretira.html (confirmación) y el admin (js/retiro/admin-retiro.js, "Ver comanda").
 // La que se IMPRIME la arma print-service/ticket-retiro.js (mismo contenido, 48 columnas
 // y letra grande): si cambiás algo acá, cambialo también allá.
 
