@@ -318,6 +318,7 @@
             qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4M20 17v3"/>',
             logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
             reloj: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+            web: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M6.5 6.5h.01M9.5 6.5h.01"/>',
         };
         const MAPA = {
             dashboard: 'dashboard', puntos: 'cafe', clientes: 'users', socios: 'search',
@@ -327,7 +328,7 @@
             'tienda-config': 'gear', 'tienda-clarus': 'link', 'carta-secciones': 'list',
             'carta-platos': 'plate', 'carta-stats': 'chart', mails: 'mail', reviews: 'star',
             'usuarios-panel': 'lock', logs: 'scroll', tools: 'wrench', qrs: 'qr',
-            retiros: 'reloj', 'retiros-config': 'reloj',
+            retiros: 'reloj', 'retiros-config': 'reloj', 'sitio-inicio': 'web',
         };
         const svg = (k) => `<svg class="mx-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k]}</svg>`;
         document.querySelectorAll('#main-nav a').forEach(a => {
