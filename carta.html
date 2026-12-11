@@ -826,11 +826,11 @@
             <p class="modal-nombre" data-i18n="wifiTitulo">Conectate al WiFi</p>
             <div class="wifi-row">
                 <span class="wifi-row-label" data-i18n="wifiRed">Red</span>
-                <span class="wifi-row-valor">Corcega Rebeldia Cafetera2.4Ghz</span>
+                <span class="wifi-row-valor" id="wifi-red-valor">Corcega Rebeldia Cafetera2.4Ghz</span>
             </div>
             <div class="wifi-row">
                 <span class="wifi-row-label" data-i18n="wifiClave">Clave</span>
-                <span class="wifi-row-valor">corcega309</span>
+                <span class="wifi-row-valor" id="wifi-clave-valor">corcega309</span>
             </div>
             <button class="btn-copiar-clave" id="btn-copiar-clave" data-i18n="wifiCopiar" onclick="copiarClaveWifi()">Copiar clave</button>
         </div>
@@ -840,7 +840,7 @@
 <script type="module">
     import { db } from './js/firebase-config.js';
     import {
-        collection, getDocs, query, orderBy
+        collection, getDocs, query, orderBy, doc, getDoc
     } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
     // Compatibilidad: foto puede ser string (viejo) o {thumb,medium,full} (nuevo)
@@ -1116,7 +1116,14 @@
     };
 
     // ── Modal WiFi ───────────────────────────────────────────────────────────
-    const WIFI_CLAVE = 'corcega309';
+    let WIFI_CLAVE = 'corcega309';
+    // Red y clave se editan en el admin (Inicio del sitio → Globito de WiFi): si hay, pisan los de arriba
+    getDoc(doc(db, 'config', 'inicio')).then(snap => {
+        const w = snap.exists() ? snap.data().wifi : null;
+        if (!w?.red) return;
+        document.getElementById('wifi-red-valor').textContent = w.red;
+        if (w.clave) { WIFI_CLAVE = w.clave; document.getElementById('wifi-clave-valor').textContent = w.clave; }
+    }).catch(() => { /* quedan los de siempre */ });
 
     window.abrirModalWifi = function() {
         document.getElementById('modal-wifi-overlay').classList.add('open');

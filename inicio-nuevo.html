@@ -189,6 +189,48 @@
         padding: 11px 16px; border-radius: 999px; min-height: 44px; white-space: nowrap;
     }
 
+    /* ── Globito de WiFi (se prende y apaga desde el admin) ── */
+    .wifi-globo {
+        position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 40;
+        display: inline-flex; align-items: center; gap: 7px; min-height: 46px; padding: 0 16px 0 13px;
+        border: 0; border-radius: 999px; background: var(--dark); color: var(--white); cursor: pointer;
+        font: inherit; font-size: .84rem; font-weight: 700; box-shadow: 0 8px 22px rgba(1, 50, 63, .35);
+        animation: globo-in .45s .6s cubic-bezier(.2, .8, .2, 1) both;
+    }
+    .wifi-globo svg { width: 19px; height: 19px; }
+    .wifi-globo[hidden] { display: none; }
+    @keyframes globo-in { from { opacity: 0; transform: translateY(14px) scale(.9); } }
+    .previa .wifi-globo, .sin-animar .wifi-globo { animation: none; }
+    body.con-globo footer { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+    @media (hover: hover) { .wifi-globo:hover { filter: brightness(1.15); } }
+
+    .wifi-modal {
+        border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 440px; border-radius: 24px 24px 0 0;
+        background: var(--white); color: var(--ink); box-shadow: 0 -10px 40px rgba(0, 0, 0, .2);
+    }
+    .wifi-modal::backdrop { background: rgba(1, 30, 38, .5); }
+    .wifi-modal[open] { animation: hoja .3s cubic-bezier(.2, .8, .2, 1); }
+    @keyframes hoja { from { transform: translateY(40px); opacity: 0; } }
+    @media (min-width: 600px) { .wifi-modal { margin: auto; border-radius: 24px; } }
+    .wifi-cuerpo { padding: 22px 22px calc(22px + env(safe-area-inset-bottom)); }
+    .wifi-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+    .wifi-cab h2 { margin: 0; font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .wifi-cab h2 svg { width: 22px; height: 22px; color: var(--coral); }
+    .wifi-cerrar { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--crema); color: var(--dark); cursor: pointer; display: grid; place-items: center; }
+    .wifi-cerrar svg { width: 18px; height: 18px; }
+    .wifi-fila { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid #eee5d8; }
+    .wifi-fila span { font-size: .7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+    .wifi-fila b { font-size: 1rem; text-align: right; word-break: break-word; }
+    .wifi-copiar {
+        width: 100%; min-height: 50px; margin-top: 16px; border: 0; border-radius: 14px; cursor: pointer;
+        background: var(--dark); color: var(--white); font: inherit; font-weight: 700; font-size: .95rem;
+    }
+    .wifi-copiar.copiado { background: var(--verde); }
+    .wifi-qr { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding: 12px; border-radius: 14px; background: var(--crema); }
+    .wifi-qr div { width: 104px; height: 104px; flex: none; background: var(--white); border-radius: 8px; padding: 6px; }
+    .wifi-qr svg { width: 100%; height: 100%; display: block; }
+    .wifi-qr p { margin: 0; font-size: .82rem; line-height: 1.45; color: var(--ink); }
+
     footer {
         margin-top: 32px; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); text-align: center;
         font-size: .72rem; color: var(--muted);
@@ -274,10 +316,29 @@
     <a href="https://filgueira.dev" target="_blank" rel="noopener" aria-label="Filgueira.dev"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 100" height="13" aria-hidden="true"><polygon points="45,5 84,27.5 84,72.5 45,95 6,72.5 6,27.5" fill="#D94040"/><text x="45" y="70" text-anchor="middle" font-family="Arial Black,sans-serif" font-size="54" font-weight="900" fill="white">F</text><text x="100" y="76" font-family="Arial,Helvetica,sans-serif" font-size="66" font-weight="700"><tspan fill="#1a1a1a">Filgueira</tspan><tspan fill="#D94040">.dev</tspan></text></svg></a>
 </footer>
 
+<button type="button" class="wifi-globo" id="wifi-globo" hidden aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg><span id="wifi-globo-txt">WiFi</span>
+</button>
+<dialog class="wifi-modal" id="wifi-modal" aria-labelledby="wifi-tit">
+    <div class="wifi-cuerpo">
+        <div class="wifi-cab">
+            <h2 id="wifi-tit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>Conectate al WiFi</h2>
+            <button type="button" class="wifi-cerrar" id="wifi-cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="wifi-fila"><span>Red</span><b id="wifi-red"></b></div>
+        <div class="wifi-fila" id="wifi-fila-clave"><span>Clave</span><b id="wifi-clave"></b></div>
+        <button type="button" class="wifi-copiar" id="wifi-copiar">Copiar clave</button>
+        <div class="wifi-qr">
+            <div id="wifi-qr" role="img" aria-label="Código QR para conectarse al WiFi"></div>
+            <p>¿Alguien de tu mesa también? Que escanee este código con la cámara y se conecta solo.</p>
+        </div>
+    </div>
+</dialog>
+
 <script type="module">
 import { db } from './js/firebase-config.js';
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-import { INICIO_DEFAULT, normalizar, botonesVisibles, estadoLocal, textoHorario, urlSegura, iconoSVG } from './js/sitio/inicio-config.js?v=9';
+import { INICIO_DEFAULT, normalizar, botonesVisibles, estadoLocal, textoHorario, urlSegura, iconoSVG, textoQrWifi } from './js/sitio/inicio-config.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -287,6 +348,45 @@ let cfg = normalizar(INICIO_DEFAULT);
 
 $('anio').textContent = new Date().getFullYear();
 if (previa) document.documentElement.classList.add('previa');
+
+// ── WiFi: cartel con red, clave, copiar y QR ──
+// (Una página web no puede conectar el celu a una red: eso solo lo hace la cámara leyendo un QR.
+//  Por eso: copiar la clave para el que está mirando + QR para que se conecten los demás.)
+let qrLib = null;
+const cargarQr = () => qrLib || (qrLib = new Promise((ok, mal) => {
+    if (window.qrcode) return ok();
+    const s = document.createElement('script');
+    s.src = 'js/vendor/qrcode-generator.js'; s.onload = ok; s.onerror = mal;
+    document.head.appendChild(s);
+}));
+async function abrirWifi() {
+    const { red, clave } = cfg.wifi;
+    $('wifi-red').textContent = red;
+    $('wifi-clave').textContent = clave;
+    $('wifi-fila-clave').hidden = $('wifi-copiar').hidden = !clave;
+    $('wifi-copiar').textContent = 'Copiar clave'; $('wifi-copiar').classList.remove('copiado');
+    $('wifi-modal').showModal();
+    if (!previa && typeof gtag === 'function') gtag('event', 'click_wifi', { version: 'inicio_nuevo' });
+    try {
+        await cargarQr();
+        const qr = window.qrcode(0, 'M');
+        qr.addData(textoQrWifi(cfg.wifi)); qr.make();
+        $('wifi-qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    } catch { $('wifi-qr').closest('.wifi-qr').hidden = true; }
+}
+$('wifi-globo').onclick = abrirWifi;
+$('wifi-cerrar').onclick = () => $('wifi-modal').close();
+$('wifi-modal').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+$('wifi-copiar').onclick = async () => {
+    const clave = cfg.wifi.clave;
+    try { await navigator.clipboard.writeText(clave); }
+    catch {
+        const ta = Object.assign(document.createElement('textarea'), { value: clave });
+        ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); ta.remove();
+    }
+    $('wifi-copiar').textContent = '✓ ¡Copiada! Pegala al elegir la red'; $('wifi-copiar').classList.add('copiado');
+};
 
 // Cartel "Café abierto / cerrado": se refresca cada minuto sin redibujar los botones
 function renderEstado() {
@@ -306,6 +406,10 @@ function render() {
     if (cfg.aviso.url) a.href = cfg.aviso.url; else a.removeAttribute('href');
 
     document.body.classList.toggle('con-dibujos', cfg.fondoDibujos);
+    const conWifi = cfg.wifi.visible && !!cfg.wifi.red;
+    $('wifi-globo').hidden = !conWifi;
+    $('wifi-globo-txt').textContent = cfg.wifi.texto;
+    document.body.classList.toggle('con-globo', conWifi);
     document.body.style.setProperty('--op-dibujos', cfg.fondoOpacidad);
 
     // Carteles de estado y horario del local

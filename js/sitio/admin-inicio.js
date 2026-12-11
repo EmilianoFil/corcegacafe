@@ -7,7 +7,7 @@ import { doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/fi
 import {
     INICIO_DEFAULT, ESTILOS, COLORES_ETIQUETA, LINKS, ICONOS, DIAS,
     normalizar, urlSegura, nuevoId, botonesVisibles, ahoraAR, iconoSVG,
-} from './inicio-config.js?v=9';
+} from './inicio-config.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -44,6 +44,18 @@ function montar() {
                     <label for="in-fondo-op">Opacidad</label>
                     <input type="range" id="in-fondo-op" min="10" max="100" step="5">
                     <output id="in-fondo-op-val" for="in-fondo-op"></output>
+                </div>
+            </div>
+
+            <div class="card in-card">
+                <div class="in-fila">
+                    <div class="in-fila-txt"><h4>Globito de WiFi</h4><p class="in-desc">Un botón flotante abajo a la derecha: al tocarlo muestra la red, la clave para copiar y un QR para que se conecten los demás de la mesa.</p></div>
+                    ${switchHTML('id="in-wifi-on"', 'Mostrar el globito de WiFi')}
+                </div>
+                <div class="in-grid" id="in-wifi-campos">
+                    <div class="input-group"><label for="in-wifi-red">Nombre de la red</label><input id="in-wifi-red" maxlength="64" autocomplete="off"></div>
+                    <div class="input-group"><label for="in-wifi-clave">Clave</label><input id="in-wifi-clave" maxlength="64" autocomplete="off" spellcheck="false"></div>
+                    <div class="input-group"><label for="in-wifi-texto">Texto del globito</label><input id="in-wifi-texto" maxlength="24" placeholder="WiFi"></div>
                 </div>
             </div>
 
@@ -202,6 +214,11 @@ function renderOtros() {
     $('in-aviso-url').value = cfg.aviso.url;
     $('in-aviso-campos').hidden = !cfg.aviso.visible;
     document.querySelectorAll('#in-dias button').forEach(b => b.setAttribute('aria-pressed', cfg.horario.dias.includes(Number(b.dataset.dia))));
+    $('in-wifi-on').checked = cfg.wifi.visible;
+    $('in-wifi-campos').hidden = !cfg.wifi.visible;
+    $('in-wifi-red').value = cfg.wifi.red;
+    $('in-wifi-clave').value = cfg.wifi.clave;
+    $('in-wifi-texto').value = cfg.wifi.texto;
     $('in-extra-on').checked = cfg.extraEstado.visible;
     $('in-extra-texto').value = cfg.extraEstado.texto;
     $('in-extra-url').value = cfg.extraEstado.url;
@@ -215,7 +232,7 @@ function renderOtros() {
 // Estado de guardado + vista previa (se llama después de cada cambio)
 function cambio() {
     const errores = cfg.botones.some(b => b.visible && (!b.texto || !urlSegura(b.url)))
-        || (cfg.aviso.visible && !cfg.aviso.texto) || (cfg.extraEstado.visible && !cfg.extraEstado.texto.trim())
+        || (cfg.aviso.visible && !cfg.aviso.texto) || (cfg.extraEstado.visible && !cfg.extraEstado.texto.trim()) || (cfg.wifi.visible && !cfg.wifi.red.trim())
         || cfg.horario.abre >= cfg.horario.cierra;
     const hay = JSON.stringify(cfg) !== guardada;
     $('in-guardar').disabled = !hay || errores;
@@ -420,6 +437,11 @@ function enlazar() {
     };
 
     // Segundo cartel
+    $('in-wifi-on').onchange = (e) => { cfg.wifi.visible = e.target.checked; $('in-wifi-campos').hidden = !e.target.checked; cambio(); };
+    $('in-wifi-red').oninput = (e) => { cfg.wifi.red = e.target.value; cambio(); };
+    $('in-wifi-clave').oninput = (e) => { cfg.wifi.clave = e.target.value; cambio(); };
+    $('in-wifi-texto').oninput = (e) => { cfg.wifi.texto = e.target.value; cambio(); };
+    $('in-wifi-texto').onblur = (e) => { if (!cfg.wifi.texto.trim()) { cfg.wifi.texto = 'WiFi'; e.target.value = 'WiFi'; cambio(); } };
     $('in-extra-on').onchange = (e) => { cfg.extraEstado.visible = e.target.checked; $('in-extra-campos').hidden = !e.target.checked; cambio(); };
     $('in-extra-texto').oninput = (e) => { cfg.extraEstado.texto = e.target.value; cambio(); };
     $('in-extra-url').oninput = (e) => {

@@ -64,6 +64,8 @@ export const INICIO_DEFAULT = {
     fondoOpacidad: 0.75,   // 0.1 (casi invisible) a 1 (a pleno)
     // Segundo cartel al lado del estado del café (siempre con punto verde)
     extraEstado: { visible: true, texto: 'Tienda online 24 hs', url: '/tienda' },
+    // Globito flotante con los datos del WiFi (abre un cartel con red, clave, copiar y QR)
+    wifi: { visible: true, texto: 'WiFi', red: 'Corcega Rebeldia Cafetera2.4Ghz', clave: 'corcega309' },
     horario: {
         dias: [2, 3, 4, 5, 6, 0], abre: '08:00', cierra: '20:00',
         // {cierra} → "20 hs"; {abre} → "mañana 8 hs" / "el martes 8 hs"
@@ -120,6 +122,12 @@ export function normalizar(datos) {
         fondoDibujos: d.fondoDibujos !== false,
         fondoOpacidad: Number.isFinite(Number(d.fondoOpacidad)) && d.fondoOpacidad !== null && d.fondoOpacidad !== ''
             ? Math.round(Math.min(1, Math.max(0.1, Number(d.fondoOpacidad))) * 100) / 100 : base.fondoOpacidad,
+        wifi: {
+            visible: d.wifi ? d.wifi.visible === true : base.wifi.visible,
+            texto: texto(d.wifi ? d.wifi.texto : base.wifi.texto, 24) || base.wifi.texto,
+            red: texto(d.wifi ? d.wifi.red : base.wifi.red, 64),
+            clave: texto(d.wifi ? d.wifi.clave : base.wifi.clave, 64),
+        },
         extraEstado: {
             visible: d.extraEstado ? d.extraEstado.visible === true : base.extraEstado.visible,
             texto: texto(d.extraEstado ? d.extraEstado.texto : base.extraEstado.texto, 40),
@@ -203,4 +211,10 @@ export function textoHorario(horario) {
         : seguidos && orden.length > 2 ? `${corto(orden[0])} a ${corto(orden.at(-1))}` : orden.map(corto).join(', ');
     const h = (t) => (t.endsWith(':00') ? String(Number(t.slice(0, 2))) : t);
     return `${dias.charAt(0).toUpperCase() + dias.slice(1)} · ${h(horario.abre)} a ${h(horario.cierra)} hs`;
+}
+
+/** Texto del QR de WiFi que entienden las cámaras de Android e iPhone ("Conectarse a la red"). */
+export function textoQrWifi({ red, clave }) {
+    const e = (v) => String(v).replace(/([\\;,:"])/g, '\\$1');
+    return clave ? `WIFI:T:WPA;S:${e(red)};P:${e(clave)};;` : `WIFI:T:nopass;S:${e(red)};;`;
 }
