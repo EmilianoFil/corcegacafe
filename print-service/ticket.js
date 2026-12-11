@@ -1,17 +1,13 @@
 'use strict';
 
 const { norm } = require('./escpos.js');
+const { pesos, fechaHoraAR } = require('./formato.js');
 
 const BASE_URL = 'https://corcegacafe.com.ar/seguimiento.html';
 
 function formatFechaHora(ts) {
-    if (!ts) return '—';
-    const d = ts._seconds ? new Date(ts._seconds * 1000)
-                           : (ts.toDate ? ts.toDate() : new Date(ts));
-    return d.toLocaleString('es-AR', {
-        day: '2-digit', month: '2-digit', year: 'numeric',
-        hour: '2-digit', minute: '2-digit', hour12: false
-    });
+    const ms = msDe(ts);
+    return ms ? fechaHoraAR(ms) : '—';
 }
 
 /**
@@ -58,7 +54,7 @@ function generarTicket(pedido, id, b) {
 
     for (const item of (p.items || [])) {
         const nombre = norm(`${item.qty}x ${item.nombre}`);
-        const precio = `$${((item.precio || 0) * (item.qty || 1)).toLocaleString('es-AR')}`;
+        const precio = pesos((item.precio || 0) * (item.qty || 1));
         b.fila(nombre, precio);
         if (item.variantLabel) {
             b.izquierda(`   ${norm(item.variantLabel)}`);
@@ -66,7 +62,7 @@ function generarTicket(pedido, id, b) {
     }
 
     b.espacio();
-    b.fila('Total:', `$${(p.total || 0).toLocaleString('es-AR')}`, true /* bold */);
+    b.fila('Total:', pesos(p.total), true /* bold */);
     b.espacio();
 
     // ── COMPROBANTE MP ────────────────────────────────────────────────────────
@@ -102,13 +98,40 @@ function generarTicket(pedido, id, b) {
  * - Efectivo / transferencia: apenas se crea (todavia sin pagar), cuando ya tiene numero de orden.
  */
 const ESTADOS_SIN_PAGAR = ['pendiente_pago', 'transferencia', 'recibido'];
-function debeImprimir(p) {
-    if (!p || p.impreso === true) return false;
-    if (p.estado === 'pagado') return true;
-    return ['efectivo', 'transferencia'].includes(p.metodoPago)
-        && ESTADOS_SIN_PAGAR.includes(p.estado)
-        && !!p.orderNumber;
-}
 const ESTADOS_ESCUCHADOS = ['pagado', ...ESTADOS_SIN_PAGAR];
+// Un efectivo/transferencia sin pagar más viejo que esto no se imprime solo
+// (evita que al instalar salgan de golpe pedidos abandonados de hace semanas).
+const MAX_EDAD_SIN_PAGAR_MS = 12 * 60 * 60 * 1000;
 
-module.exports = { generarTicket, debeImprimir, ESTADOS_ESCUCHADOS };
+function msDe(ts) {
+    if (!ts) return null;
+    if (typeof ts.toMillis === 'function') return ts.toMillis();
+    if (ts._seconds != null) return ts._seconds * 1000;
+    if (ts.seconds != null) return ts.seconds * 1000;
+    const n = new Date(ts).getTime();
+    return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Por qué NO se imprime un pedido de la tienda (null = hay que imprimirlo).
+ * - reimprimir:true (pedido desde el admin): se imprime de nuevo.
+ * - Pagados: siempre (Mercado Pago confirmado, o cobrado a mano por un admin).
+ * - Efectivo / transferencia: apenas se crea (todavia sin pagar), cuando ya tiene
+ *   numero de orden y si no es de hace más de 12 horas.
+ * @param {object} opts { ahoraMs } — sin ahoraMs no se mira la antigüedad
+ */
+function motivoNoImprimir(p, opts = {}) {
+    if (!p) return 'sin datos';
+    if (!ESTADOS_ESCUCHADOS.includes(p.estado)) return 'estado ' + p.estado;
+    if (p.reimprimir === true) return null;
+    if (p.impreso === true) return 'ya impreso';
+    if (p.estado === 'pagado') return null;
+    if (!['efectivo', 'transferencia'].includes(p.metodoPago)) return 'espera el pago';
+    if (!p.orderNumber) return 'sin numero todavia';
+    const creado = msDe(p.timestamp);
+    if (opts.ahoraMs && creado && opts.ahoraMs - creado > MAX_EDAD_SIN_PAGAR_MS) return 'viejo';
+    return null;
+}
+const debeImprimir = (p, opts) => motivoNoImprimir(p, opts) === null;
+
+module.exports = { generarTicket, debeImprimir, motivoNoImprimir, msDe, ESTADOS_ESCUCHADOS };

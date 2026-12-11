@@ -1,0 +1,56 @@
+﻿COMANDERA CÓRCEGA CAFÉ — versión 3
+=====================================
+
+Imprime solo en la comandera:
+  • Pedidos de la TIENDA ONLINE (como antes).
+  • Pedidos de "PEDÍ Y RETIRÁ" (nuevo).
+
+-------------------------------------
+INSTALAR (una sola vez)
+-------------------------------------
+1. Copiá esta carpeta entera a la PC del local, por ejemplo en:
+       C:\CorcegaImpresora
+   (que no quede en el pendrive ni en Descargas: tiene que quedar fija).
+
+2. Doble clic en  CorcegaImpresora.exe
+   - Si Windows muestra "Windows protegió su PC": tocá "Más información"
+     y después "Ejecutar de todas formas".
+   - Se abre una ventana negra unos segundos, que:
+       · cierra y desactiva la versión vieja de la impresora,
+       · deja la comandera nueva arrancando sola cada vez que se prende la PC,
+       · la deja funcionando escondida (sin ventana),
+       · y abre el panel en el navegador.
+
+3. En el panel, tocá "Imprimir ticket de prueba". Tiene que salir un ticket
+   que dice PRUEBA OK.
+
+4. Reiniciá la PC una vez y fijate que, sin tocar nada, al abrir
+   http://localhost:3737 en el navegador se vea el panel con todo en verde.
+
+-------------------------------------
+USO DIARIO
+-------------------------------------
+No hay que hacer nada: arranca sola al prender la PC.
+Para ver la cola, reimprimir un ticket o imprimir una prueba:
+  doble clic en CorcegaImpresora.exe (abre el panel), o entrar a
+  http://localhost:3737 en el navegador de esa PC.
+
+-------------------------------------
+SI NO IMPRIME
+-------------------------------------
+• En el panel: ¿"Tienda conectada" y "Retiros conectado" en verde?
+  Si están en rojo, falta internet.
+• ¿Aparece un error en rojo? "No se encuentra la impresora 'TICKET'":
+  la impresora tiene que llamarse TICKET en Windows (o cambiar
+  "nombreImpresora" en config.json y volver a abrir el .exe).
+• Botón "Ver registro" del panel: muestra qué pasó con cada pedido.
+• Si se trabó: reiniciar la PC.
+
+-------------------------------------
+ARCHIVOS (no borrar, tienen que estar juntos)
+-------------------------------------
+CorcegaImpresora.exe     el programa
+config.json              nombre de la impresora y opciones
+serviceAccountKey.json   llave de acceso a Firebase (¡privada! no compartir)
+imprimir.log             registro (se crea solo)
+Desinstalar.bat          saca el arranque automático y detiene la comandera

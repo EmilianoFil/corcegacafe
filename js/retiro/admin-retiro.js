@@ -24,6 +24,8 @@ const CONFIG_DEFAULT = {
     avisoDemora: 'Lo vamos a tener listo para ese horario, pero si hay mucho movimiento puede demorar unos minutitos más. ¡Gracias por la paciencia!',
     // Destacado arriba de todo en /retirar-v2. hasta: 'YYYY-MM-DD' (solo ese día) o '' (hasta que se cambie)
     sugerencia: { platoId: '', texto: '', hasta: '' },
+    // La comandera del local (print-service) imprime también los simulados, con cartel "NO PREPARAR"
+    imprimirSimulados: false,
 };
 const DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
 const ESTADO_TXT = { recibido: 'Recibido', listo: 'Listo para retirar', retirado: 'Retirado', cancelado: 'Cancelado', no_vino: 'No vino' };
@@ -103,6 +105,7 @@ function montarPedidos() {
         const b = ev.target.closest('button'); if (!b) return;
         if (b.dataset.estado) return cambiarEstado(b.dataset.id, b.dataset.estado, b);
         if (b.dataset.comanda) verComanda(b.dataset.comanda);
+        if (b.dataset.reimprimir) reimprimir(b.dataset.reimprimir, b);
     };
     // Las franjas que ya pasaron se atenúan: refresco cada minuto
     setInterval(() => { if (!revisarCambioDeDia() && desuscribir && pedidos.length) renderPedidos(); }, 60000);
@@ -210,8 +213,26 @@ function cardPedido(p, nuevo) {
         ${p.nota ? `<div class="rt-nota">📝 ${esc(p.nota)}</div>` : ''}
         ${p.motivoCancelacion ? `<div class="rt-nota">Motivo: ${esc(p.motivoCancelacion)}</div>` : ''}
         ${pago}
-        <div class="rt-acciones">${acciones}<button type="button" class="rt-btn" data-comanda="${p.id}">Ver comanda</button></div>
+        <div class="rt-acciones">${acciones}<button type="button" class="rt-btn" data-comanda="${p.id}">Ver comanda</button>${['recibido', 'listo'].includes(p.estado) ? `<button type="button" class="rt-btn" data-reimprimir="${p.id}" title="${p.impreso ? 'Ya salió en la comandera' : 'Todavía no salió en la comandera'}">${p.reimprimir ? 'Reimprimiendo…' : p.impreso ? '🖨 Reimprimir' : '🖨 Imprimir'}</button>` : ''}</div>
     </article>`;
+}
+
+// La comandera del local (print-service) escucha "reimprimir" y lo vuelve a imprimir
+async function reimprimir(id, boton) {
+    const p = pedidos.find(x => x.id === id);
+    if (!p) return;
+    await cargarConfig().catch(() => {});
+    const guardada = cfgGuardada ? JSON.parse(cfgGuardada) : cfg;
+    if (p.simulado && !guardada.imprimirSimulados && !confirm('Es un pedido simulado: solo sale si en Ajustes → Retiros está prendido "Imprimir los simulados". ¿Lo mando igual?')) return;
+    boton.disabled = true;
+    try {
+        await updateDoc(doc(db, 'pedidos_retiro', id), { reimprimir: true });
+        alert(`🖨 ${p.numero}: enviado a la comandera`);
+    } catch (e) {
+        console.error(e);
+        boton.disabled = false;
+        alert('❌ No se pudo mandar a imprimir. Probá de nuevo.');
+    }
 }
 
 async function cambiarEstado(id, estado, boton) {
@@ -259,7 +280,7 @@ function verComanda(id) {
         dlg.setAttribute('aria-labelledby', 'rt-dlg-tit');
         dlg.innerHTML = `
             <h4 id="rt-dlg-tit" style="margin:0 0 4px">Comanda</h4>
-            <p class="rt-desc" style="margin:0 0 12px">Así saldría en la comandera (por ahora no se imprime).</p>
+            <p class="rt-desc" style="margin:0 0 12px">Así sale en la comandera del local (el ticket impreso tiene el mismo contenido, en letra más grande).</p>
             <pre class="rt-comanda" id="rt-dlg-txt"></pre>
             <div style="text-align:right;margin-top:14px"><button type="button" class="rt-btn rt-btn-oscuro" id="rt-dlg-cerrar">Cerrar</button></div>`;
         document.body.appendChild(dlg);
@@ -288,6 +309,10 @@ function montarConfig() {
             <div class="rt-seg" id="rt-cfg-acceso" role="group" aria-label="Acceso">
                 <button type="button" data-v="admins">Solo admins</button><button type="button" data-v="todos">Todos los clientes</button>
             </div>
+        </div>
+        <div class="rt-fila" id="rt-fila-imprimir-sim">
+            <div class="rt-txt"><div class="rt-tit">Imprimir los simulados</div><div class="rt-sub" id="rt-sub-imprimir-sim"></div></div>
+            ${switchHTML('rt-cfg-imprimir-sim', 'Imprimir los pedidos simulados en la comandera')}
         </div>
         <div class="rt-aviso rt-aviso-warn" id="rt-aviso-acceso" hidden>Ojo: con "Todos los clientes" cualquier persona con cuenta puede entrar a /retirar y hacer pedidos.</div>
     </div>
@@ -392,11 +417,17 @@ function renderConfig() {
     const marcar = (cont, valor) => document.querySelectorAll(`#${cont} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === valor));
     marcar('rt-cfg-modo', cfg.modo);
     $('rt-sub-modo').textContent = cfg.modo === 'real'
-        ? 'Real: se guardan, llegan por Telegram y mail, y aparecen en Pedidos. No se imprimen.'
+        ? 'Real: se guardan, llegan por Telegram y mail, aparecen en Pedidos y se imprimen en la comandera del local.'
         : 'Simulación: se guardan como "Simulado" y aparecen en Pedidos, no avisan por Telegram y los mails (del cliente y del local) llegan solo a emilianofilgueira@gmail.com. Al pasar a Real se borran todos.';
     marcar('rt-cfg-acceso', cfg.acceso);
     $('rt-sub-acceso').textContent = cfg.acceso === 'todos' ? 'Cualquier cliente logueado.' : 'Solo los usuarios del panel. Los clientes ven "Muy pronto".';
     $('rt-aviso-acceso').hidden = cfg.acceso !== 'todos';
+
+    $('rt-fila-imprimir-sim').hidden = cfg.modo === 'real';
+    $('rt-cfg-imprimir-sim').checked = !!cfg.imprimirSimulados;
+    $('rt-sub-imprimir-sim').textContent = cfg.imprimirSimulados
+        ? 'Sí: salen en la comandera del local con el cartel "SIMULACIÓN · NO PREPARAR". Apagalo cuando termines de probar.'
+        : 'No: los simulados no se imprimen. Prendelo para probar la impresora del local.';
 
     $('rt-cfg-activo').checked = cfg.activo;
     $('rt-sub-activo').textContent = cfg.activo ? 'Los clientes pueden hacer pedidos.' : 'En pausa: nadie puede pedir.';
@@ -467,6 +498,7 @@ function bindConfig() {
     seg('rt-cfg-alretirar', v => { cfg.pagos.alRetirar = v; });
     $('rt-cfg-activo').onchange = (ev) => { cfg.activo = ev.target.checked; renderConfig(); };
     $('rt-cfg-mp').onchange = (ev) => { cfg.pagos.mercadopago = ev.target.checked; renderConfig(); };
+    $('rt-cfg-imprimir-sim').onchange = (ev) => { cfg.imprimirSimulados = ev.target.checked; renderConfig(); };
     $('rt-cfg-mensaje').oninput = (ev) => { cfg.mensajePausa = ev.target.value; validar(); };
     $('rt-cfg-aviso').oninput = (ev) => { cfg.avisoDemora = ev.target.value; validar(); };
     // "Solo hoy" guarda la fecha de hoy; elegir plato o duración la renueva

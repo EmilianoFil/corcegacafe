@@ -15,6 +15,7 @@ const CMD = {
     ALIGN_C: Buffer.from([0x1B, 0x61, 0x01]),
     DBLH_ON: Buffer.from([0x1B, 0x21, 0x10]),
     DBLH_OFF:Buffer.from([0x1B, 0x21, 0x00]),
+    DBLWH_ON:Buffer.from([0x1B, 0x21, 0x30]),   // doble alto + doble ancho
     CUT:     Buffer.from([0x1D, 0x56, 0x42, 0x00]),
     LF:      Buffer.from([0x0A]),
 };
@@ -26,6 +27,39 @@ function norm(str) {
         .replace(/[íìîï]/gi,  'i').replace(/[óòôõö]/gi,'o')
         .replace(/[úùûü]/gi,  'u').replace(/ñ/gi,      'n')
         .replace(/[¿¡]/g, '');
+}
+
+/**
+ * Parte "izq" en renglones de hasta "ancho" (sin cortar palabras si se puede) y
+ * pone "der" alineado a la derecha en el último. Los renglones siguientes van
+ * con sangría. Devuelve un array de strings ya armados.
+ */
+function partirFila(izq, der, ancho) {
+    der = der || '';
+    const palabras = String(izq || '').split(/\s+/).filter(Boolean);
+    const lineas = [];
+    let actual = '';
+    const SANGRIA = '   ';
+    for (let palabra of palabras) {
+        // palabra más larga que el renglón: se corta a la fuerza
+        while (palabra.length > ancho - SANGRIA.length) {
+            if (actual) { lineas.push(actual); actual = SANGRIA; }
+            const lugar = ancho - actual.length;
+            lineas.push(actual + palabra.slice(0, lugar));
+            palabra = palabra.slice(lugar);
+            actual = SANGRIA;
+        }
+        const prueba = actual.trim() ? `${actual} ${palabra}` : `${actual}${palabra}`;
+        if (prueba.length > ancho && actual.trim()) { lineas.push(actual); actual = SANGRIA + palabra; }
+        else actual = prueba;
+    }
+    if (der) {
+        if (actual.length + der.length + 1 > ancho) { lineas.push(actual); actual = ''; }
+        lineas.push(actual + ' '.repeat(Math.max(1, ancho - actual.length - der.length)) + der);
+    } else if (actual) {
+        lineas.push(actual);
+    }
+    return lineas;
 }
 
 /**
@@ -71,6 +105,13 @@ function EscposBuilder(ancho) {
         boldLeft(label, value) { push(CMD.ALIGN_L, CMD.BOLD_ON); txt(label + ' '); push(CMD.BOLD_OFF); txt(value); nl(); },
         bold(s)          { push(CMD.ALIGN_L, CMD.BOLD_ON); txt(s); push(CMD.BOLD_OFF); nl(); },
         bigBold(s)       { push(CMD.ALIGN_C, CMD.DBLH_ON, CMD.BOLD_ON); txt(s); push(CMD.BOLD_OFF, CMD.DBLH_OFF); nl(); },
+        // Doble alto y doble ancho: entran ancho/2 caracteres por renglón
+        grande(s)        { push(CMD.ALIGN_C, CMD.DBLWH_ON, CMD.BOLD_ON); txt(s); push(CMD.BOLD_OFF, CMD.DBLH_OFF); nl(); },
+        filaLarga(izq, der, bold) {
+            if (bold) push(CMD.BOLD_ON);
+            partirFila(norm(izq), der, ancho).forEach(l => { push(CMD.ALIGN_L); txt(l); nl(); });
+            if (bold) push(CMD.BOLD_OFF);
+        },
         linea()          { push(CMD.ALIGN_L); txt('-'.repeat(ancho)); nl(); },
         espacio()        { nl(); },
         fila(izq, der, bold) {
@@ -100,6 +141,8 @@ function ConsoleBuilder(ancho) {
         boldLeft(label, value) { lines.push(`**${n(label)}** ${n(value)}`); },
         bold(s)          { lines.push(`** ${n(s)} **`); },
         bigBold(s)       { lines.push(`>>> ${n(s).toUpperCase()} <<<`); },
+        grande(s)        { lines.push(`### ${n(s).toUpperCase()} ###`); },
+        filaLarga(izq, der, b) { partirFila(n(izq), der, ancho).forEach(l => lines.push(l + (b ? ' ◄' : ''))); },
         linea()          { lines.push('─'.repeat(ancho)); },
         espacio()        { lines.push(''); },
         fila(izq, der, b) {
@@ -114,4 +157,4 @@ function ConsoleBuilder(ancho) {
     };
 }
 
-module.exports = { norm, EscposBuilder, ConsoleBuilder };
+module.exports = { norm, partirFila, EscposBuilder, ConsoleBuilder };

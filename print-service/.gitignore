@@ -6,3 +6,5 @@ corcega-print.exe
 corcega-print-pdf.exe
 corcega-print-ui.exe
 package-lock.json
+dist/
+imprimir-seco.log

@@ -1,6 +1,7 @@
 // Vista previa de la comanda de "Pedí y retirá" (texto monoespaciado).
 // La usan retirar.html (confirmación) y el admin (js/retiro/admin-retiro.js, "Ver comanda").
-// Todavía NO se imprime: es cómo saldría en la comandera.
+// La que se IMPRIME la arma print-service/ticket-retiro.js (mismo contenido, 48 columnas
+// y letra grande): si cambiás algo acá, cambialo también allá.
 
 const ANCHO = 32;
 const pesos = (n) => '$' + Number(n || 0).toLocaleString('es-AR');

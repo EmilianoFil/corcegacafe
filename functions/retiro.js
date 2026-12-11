@@ -12,9 +12,11 @@
  * marcado simulado:true, con numeración propia (S-0001) y sin Telegram; sus
  * mails (cliente y local) van todos a MAIL_PRUEBAS. El admin los borra todos al pasar a modo real.
  *
- * Por ahora NO se imprime en la comandera (el print-service no escucha esta
- * colección). Mercado Pago todavía no está integrado: si se elige, el pedido
- * queda marcado como pago SIMULADO.
+ * La comanda la imprime el print-service del local (CorcegaImpresora.exe, ver
+ * print-service/ticket-retiro.js): escucha "recibido", marca impreso:true y
+ * reimprime cuando el admin pone reimprimir:true. Los simulados solo salen si
+ * config/retiro.imprimirSimulados está prendido. Mercado Pago todavía no está
+ * integrado: si se elige, el pedido queda marcado como pago SIMULADO.
  */
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
