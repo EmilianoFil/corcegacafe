@@ -366,7 +366,7 @@ async function abrirWifi() {
     $('wifi-fila-clave').hidden = $('wifi-copiar').hidden = !clave;
     $('wifi-copiar').textContent = 'Copiar clave'; $('wifi-copiar').classList.remove('copiado');
     $('wifi-modal').showModal();
-    if (!previa && typeof gtag === 'function') gtag('event', 'click_wifi', { version: 'inicio_nuevo' });
+    medir('wifi');
     try {
         await cargarQr();
         const qr = window.qrcode(0, 'M');
@@ -385,6 +385,7 @@ $('wifi-copiar').onclick = async () => {
         ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select();
         document.execCommand('copy'); ta.remove();
     }
+    medir('wifi_copiar_clave');
     $('wifi-copiar').textContent = '✓ ¡Copiada! Pegala al elegir la red'; $('wifi-copiar').classList.add('copiado');
 };
 
@@ -425,7 +426,7 @@ function render() {
     $('botones').innerHTML = lista.length ? lista.map(b => {
         const externo = b.nuevaPestana || /^https?:/i.test(b.url);
         return `<li>
-            <a class="boton ${b.estilo}" href="${esc(urlSegura(b.url))}" data-id="${esc(b.id)}"${externo ? ' target="_blank" rel="noopener"' : ''}>
+            <a class="boton ${b.estilo}" href="${esc(urlSegura(b.url))}" data-id="${esc(b.id)}" data-texto="${esc(b.texto)}" data-etiqueta="${esc(b.etiqueta.texto || '')}"${externo ? ' target="_blank" rel="noopener"' : ''}>
                 ${b.etiqueta.texto ? `<span class="etiqueta ${b.etiqueta.color}${b.etiqueta.latido ? ' latido' : ''}">${esc(b.etiqueta.texto)}</span>` : ''}
                 ${b.icono ? `<span class="ico">${iconoSVG(b.icono)}</span>` : ''}
                 <span class="txt"><b>${esc(b.texto)}</b>${b.detalle ? `<small>${esc(b.detalle)}</small>` : ''}</span>
@@ -434,15 +435,26 @@ function render() {
     }).join('') : '<li class="vacio">No hay botones prendidos.</li>';
 }
 
-// Clicks: métrica por botón (en la vista previa no navega)
+// ── Métricas (Google Analytics + Clarity). Todo click del inicio manda "click_boton_home"
+// con boton = qué se tocó; los botones del admin mandan además el texto y la etiqueta que tenían.
+const medir = (boton, extra = {}) => {
+    if (previa || typeof gtag !== 'function') return;
+    gtag('event', 'click_boton_home', { boton, version: 'inicio_nuevo', ...extra });
+    if (window.clarity) clarity('event', 'click_' + boton);
+};
 $('botones').addEventListener('click', (e) => {
     const a = e.target.closest('a.boton');
     if (!a) return;
     if (previa) { e.preventDefault(); return; }
-    gtag('event', 'click_boton_home', { boton: a.dataset.id, version: 'inicio_nuevo' });
+    medir(a.dataset.id, { texto: a.dataset.texto, etiqueta: a.dataset.etiqueta || '(sin etiqueta)', destino: a.getAttribute('href') });
 });
 if (previa) ['aviso', 'estado-extra'].forEach(id => $(id).addEventListener('click', (e) => e.preventDefault()));
-else $('estado-extra').addEventListener('click', () => gtag('event', 'click_boton_home', { boton: 'cartel_estado', version: 'inicio_nuevo' }));
+else {
+    $('estado-extra').addEventListener('click', () => medir('cartel_estado', { texto: cfg.extraEstado.texto, destino: cfg.extraEstado.url }));
+    $('aviso').addEventListener('click', () => medir('aviso', { texto: cfg.aviso.texto, destino: cfg.aviso.url }));
+    document.querySelector('.local .mapa').addEventListener('click', () => medir('como_llegar'));
+    document.querySelector('footer a').addEventListener('click', () => medir('firma_filgueira'));
+}
 
 if (previa) {
     render();
