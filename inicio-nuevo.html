@@ -271,9 +271,8 @@ $('botones').addEventListener('click', (e) => {
 });
 if (previa) $('aviso').addEventListener('click', (e) => e.preventDefault());
 
-render();
-
 if (previa) {
+    render();
     // El admin manda los cambios sin guardar para verlos al instante
     addEventListener('message', (e) => {
         if (e.origin !== location.origin || e.data?.tipo !== 'inicio-previa') return;
@@ -282,12 +281,16 @@ if (previa) {
     });
     parent.postMessage({ tipo: 'inicio-previa-lista' }, location.origin);
 } else {
+    // Se dibuja una sola vez con lo guardado (si tarda mucho o falla, con lo de por defecto)
+    const porDefecto = setTimeout(render, 2500);
     try {
         const snap = await getDoc(doc(db, 'config', 'inicio'));
-        if (snap.exists()) { cfg = normalizar(snap.data()); render(); }
+        if (snap.exists()) cfg = normalizar(snap.data());
     } catch (e) {
-        console.error('No se pudo leer config/inicio:', e);   // queda lo de por defecto
+        console.error('No se pudo leer config/inicio:', e);
     }
+    clearTimeout(porDefecto);
+    render();
     setInterval(render, 60000);   // el "Abierto ahora" se actualiza solo
 }
 </script>
