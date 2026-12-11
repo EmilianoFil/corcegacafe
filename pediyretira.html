@@ -399,9 +399,99 @@
         background: var(--ink); color: var(--white); padding: 10px 16px; border-radius: 12px; font-size: .84rem;
         box-shadow: 0 6px 18px rgba(0,0,0,.2); max-width: calc(100% - 32px);
     }
+
+    /* ── Muy pronto: lo ve el público mientras config/retiro.acceso no sea "todos" ── */
+    .pronto {
+        position: fixed; inset: 0; z-index: 45; overflow-y: auto; color: var(--white);
+        background: var(--dark); display: flex; flex-direction: column; align-items: center;
+        padding: calc(36px + env(safe-area-inset-top, 0px)) 22px calc(28px + env(safe-area-inset-bottom, 0px));
+    }
+    .pronto::before {
+        content: ''; position: fixed; inset: 0; pointer-events: none;
+        background: url('css/img/wallpaper.webp') center / 520px repeat; opacity: .06;
+    }
+    .pronto > * { position: relative; }
+    .pronto-cargando { margin: auto; width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255,255,255,.2); border-top-color: var(--coral); animation: girar .8s linear infinite; }
+    @keyframes girar { to { transform: rotate(360deg); } }
+    .pronto-cont { width: 100%; max-width: 440px; margin: auto 0; text-align: center; animation: pronto-in .6s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes pronto-in { from { opacity: 0; transform: translateY(14px); } }
+    .pronto-pista { position: relative; height: 92px; margin: 0 auto 18px; width: 100%; max-width: 300px; overflow: hidden; }
+    .pronto-pista::after { content: ''; position: absolute; left: 0; right: 0; bottom: 8px; border-bottom: 2px dashed rgba(255,255,255,.18); }
+    .pronto-caballo { position: absolute; bottom: 10px; left: 50%; width: 64px; margin-left: -32px; animation: galope .55s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+    @keyframes galope { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-10px) rotate(4deg); } }
+    .pronto-polvo { position: absolute; bottom: 12px; left: calc(50% - 46px); width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.25); animation: polvo 1.1s ease-out infinite; }
+    .pronto-polvo:nth-child(3) { animation-delay: .37s; } .pronto-polvo:nth-child(4) { animation-delay: .74s; }
+    @keyframes polvo { from { opacity: .8; transform: translate(0, 0) scale(.6); } to { opacity: 0; transform: translate(-46px, -10px) scale(1.6); } }
+    .pronto-eti { font-family: 'Syncopate', sans-serif; font-size: .62rem; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; color: var(--coral); }
+    .pronto h1 { font-size: 1.75rem; line-height: 1.15; font-weight: 800; margin: 10px 0 12px; letter-spacing: -.02em; text-wrap: balance; }
+    .pronto-txt { color: rgba(255,255,255,.78); font-size: .95rem; line-height: 1.55; text-wrap: pretty; }
+    .pronto-txt em { color: var(--white); font-style: normal; font-weight: 600; }
+    .bitacora { text-align: left; margin: 24px 0 22px; padding: 16px 18px; border-radius: 16px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); }
+    .bitacora h2 { font-family: 'Syncopate', sans-serif; font-size: .58rem; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,.55); margin-bottom: 10px; font-weight: 700; }
+    .bitacora ol { list-style: none; display: grid; gap: 9px; }
+    .bitacora li { display: flex; align-items: center; gap: 10px; font-size: .9rem; color: rgba(255,255,255,.9); }
+    .bitacora .marca { width: 20px; height: 20px; border-radius: 50%; flex: none; display: grid; place-items: center; }
+    .bitacora .hecho .marca { background: #2f9e6b; }
+    .bitacora .hecho .marca svg { width: 12px; height: 12px; }
+    .bitacora .ahora { color: var(--white); font-weight: 600; }
+    .bitacora .ahora .marca { border: 2px solid var(--coral); }
+    .bitacora .ahora .marca::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--coral); animation: latir 1.2s ease-in-out infinite; }
+    @keyframes latir { 50% { transform: scale(.4); opacity: .4; } }
+    .bitacora .falta { color: rgba(255,255,255,.5); }
+    .bitacora .falta .marca { border: 2px dashed rgba(255,255,255,.3); }
+    .pronto-acciones { display: grid; gap: 10px; }
+    .pronto-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; border-radius: 14px; font-weight: 700; font-size: .95rem; text-decoration: none; }
+    .pronto-btn svg { width: 19px; height: 19px; }
+    .pronto-btn.prim { background: var(--coral); color: var(--white); }
+    .pronto-btn.sec { background: rgba(255,255,255,.08); color: var(--white); border: 1px solid rgba(255,255,255,.14); }
+    .pronto-pie { margin-top: 22px; font-size: .8rem; color: rgba(255,255,255,.5); }
+    .pronto-pie button { background: none; border: none; color: rgba(255,255,255,.8); text-decoration: underline; text-underline-offset: 3px; font-size: .8rem; padding: 6px 2px; }
+    @media (hover: hover) { .pronto-btn.prim:hover { filter: brightness(1.06); } .pronto-btn.sec:hover { background: rgba(255,255,255,.13); } }
+    @media (prefers-reduced-motion: reduce) {
+        .pronto-caballo, .pronto-polvo, .bitacora .ahora .marca::after, .pronto-cont, .pronto-cargando { animation: none; }
+        .pronto-polvo { display: none; }
+    }
 </style>
 </head>
 <body>
+
+<!-- Muy pronto (público, mientras config/retiro.acceso no sea "todos"). Arranca con una ruedita hasta saber quién entra. -->
+<div class="pronto" id="pronto" role="region" aria-label="Pedí y retirá, muy pronto">
+    <div class="pronto-cargando" id="pronto-cargando" aria-label="Cargando"></div>
+    <div class="pronto-cont" id="pronto-cont" hidden>
+        <div class="pronto-pista" aria-hidden="true">
+            <img class="pronto-caballo" src="css/img/Corcega_Logo_Blanco.png" alt="" width="64" height="75">
+            <span class="pronto-polvo"></span><span class="pronto-polvo"></span><span class="pronto-polvo"></span>
+        </div>
+        <div class="pronto-eti">Pedí y retirá · Muy pronto</div>
+        <h1>Estamos ensillando el caballo</h1>
+        <p class="pronto-txt">Muy pronto vas a poder <em>elegir de la carta, pagar desde el celu y pasar a buscar tu pedido sin hacer fila</em>. Por ahora lo estamos probando a escondidas con el equipo: sí, hay gente pidiendo medialunas de mentira para que todo salga perfecto.</p>
+
+        <div class="bitacora">
+            <h2>Bitácora del proyecto</h2>
+            <ol>
+                <li class="hecho"><span class="marca"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>La carta, con fotos de cada plato</li>
+                <li class="hecho"><span class="marca"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>Pagar con Mercado Pago</li>
+                <li class="hecho"><span class="marca"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>Una impresora que canta los pedidos en la barra</li>
+                <li class="ahora"><span class="marca"></span>Pedidos de prueba con el equipo</li>
+                <li class="falta"><span class="marca"></span>Abrir la tranquera para todos</li>
+            </ol>
+        </div>
+
+        <div class="pronto-acciones">
+            <a class="pronto-btn prim" href="/carta">Mientras tanto, mirá la carta</a>
+            <a class="pronto-btn sec" href="/tienda">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5 4.5 4h15L21 9.5"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8M10 20v-5h4v5"/></svg>
+                Tienda online, abierta 24 hs
+            </a>
+            <a class="pronto-btn sec" href="https://www.instagram.com/corcegacafe" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/></svg>
+                Enterate primero en Instagram
+            </a>
+        </div>
+        <p class="pronto-pie" id="pronto-pie">¿Sos del equipo? <button type="button" id="pronto-entrar">Entrá para probar</button></p>
+    </div>
+</div>
 
 <header class="top">
     <div class="wrap top-row">
@@ -694,6 +784,18 @@ function toast(msg) {
 
 // Quién puede pedir: mientras config.acceso no sea "todos", solo admins
 const puedePedir = () => !!usuario && (config.acceso === 'todos' || esAdmin);
+
+// "Muy pronto": mientras no esté abierto a todos, el público ve esa pantalla y el equipo entra normal
+function decidirPronto() {
+    const ver = config.acceso !== 'todos' && !esAdmin;
+    $('pronto').hidden = !ver;
+    document.documentElement.style.overflow = ver ? 'hidden' : '';
+    if (!ver) return;
+    $('pronto-cargando').hidden = true;
+    $('pronto-cont').hidden = false;
+    if (usuario) $('pronto-pie').textContent = 'Ya estás adentro: apenas abramos la tranquera, vas a poder pedir desde acá.';
+}
+$('pronto-entrar').onclick = () => { despuesDeLogin = null; abrirLogin(); };
 
 // ─── Carga ──────────────────────────────────────────────────────────────────
 async function cargarConfig() {
@@ -1453,10 +1555,12 @@ async function iniciar() {
             <p>No pudimos cargar la carta. Revisá tu conexión e intentá de nuevo.</p>
             <button class="btn-negro" style="margin-top:16px;flex:none;padding:12px 28px" onclick="location.reload()">Reintentar</button></div>`;
         $('estado-t').textContent = 'Sin conexión'; $('estado-s').textContent = '';
+        $('pronto').hidden = true;   // que se vea el "Reintentar"
         return;
     }
     $('badge-prueba').textContent = config.modo === 'real' ? 'Prueba real' : 'Simulación';
     $('badge-prueba').hidden = config.acceso === 'todos' && config.modo === 'real';
+    if (config.acceso === 'todos' || !auth) decidirPronto();
     recuperarPedidoDeUrl();
     renderPortada();
     renderEstadoLocal();
@@ -1474,9 +1578,11 @@ async function iniciar() {
             desuscribirMisPedidos?.(); desuscribirMisPedidos = null; misPedidos = [];
             perfil = {}; deConfianza = esAdmin = false;
             $('btn-usuario').textContent = 'Entrar';
+            decidirPronto();
             return;
         }
         try { await cargarUsuario(user); } catch (e) { console.error(e); }
+        decidirPronto();
         $('btn-usuario').textContent = (perfil.nombre || user.displayName || user.email || '').split(' ')[0] || 'Mi cuenta';
         escucharMisPedidos();
         if (!$('cajon').hidden && panelActual === 'login') {
