@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Siempre en modo claro: que el navegador no lo oscurezca (Chrome, Samsung, modo noche de Brave/Dark Reader) -->
+<meta name="color-scheme" content="only light">
+<meta name="darkreader-lock">
+<meta name="theme-color" content="#01323f">
+<!-- Prueba del diseño nuevo de la tarjeta (estado.html): no indexar -->
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico">
+<title>Tu tarjeta | Córcega Café</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syncopate:wght@700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/club.css?v=1">
+<style>
+    /* ── Tarjeta de sellos ── */
+    .tarjeta {
+        position: relative; overflow: hidden; border-radius: 24px; padding: 20px 18px 22px; color: var(--dark);
+        background: linear-gradient(160deg, #f07c61 0%, var(--coral) 45%, #e2634a 100%);
+        box-shadow: 0 1px 2px rgba(1, 50, 63, .08), 0 16px 34px rgba(214, 92, 64, .35);
+        animation: subir .45s cubic-bezier(.2, .8, .2, 1) both;
+    }
+    .tarjeta::before {
+        content: ''; position: absolute; inset: 0; pointer-events: none;
+        background: url('css/img/wallpaper.webp') center / 420px; opacity: .06; mix-blend-mode: multiply;
+    }
+    .tarjeta > * { position: relative; }
+    .t-cab { display: flex; justify-content: space-between; align-items: center; font-size: .68rem; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; color: rgba(1, 50, 63, .7); }
+    .t-cuenta { font-size: .8rem; letter-spacing: 0; background: rgba(255, 255, 255, .28); color: var(--dark); padding: 4px 10px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+    .t-sub { margin: 14px 0 2px; text-align: center; font-size: .78rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: rgba(1, 50, 63, .78); }
+    .t-titulo { margin: 0 0 18px; text-align: center; font-family: 'Syncopate', sans-serif; font-weight: 700; font-size: clamp(1.45rem, 7.4vw, 1.9rem); letter-spacing: .02em; color: var(--dark); line-height: 1.1; }
+
+    .sellos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; max-width: 300px; margin: 0 auto; }
+    .sello {
+        position: relative; aspect-ratio: 1; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, .95);
+        display: grid; place-items: center;
+    }
+    .sello img { width: 58%; height: auto; display: block; }
+    .sello.vacio { border-color: rgba(255, 255, 255, .45); border-style: dashed; }
+    .sello.vacio img { opacity: .22; }
+    .sello.especial { background: #fff center / cover no-repeat; border-color: #fff; }
+    .sello.especial img { display: none; }
+    .sello.premio { border-style: solid; border-color: #fff; background: rgba(255, 255, 255, .2); }
+    .sello.premio img { width: 64%; }
+    .sello.premio::after {
+        content: 'Gratis'; position: absolute; bottom: -9px; left: 50%; transform: translateX(-50%);
+        background: var(--dark); color: #fff; font-size: .6rem; font-weight: 800; letter-spacing: .8px; text-transform: uppercase;
+        padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+    }
+
+    /* El golpe del sello: cae grande y girado, aprieta y deja una onda de tinta */
+    .sello.anim { opacity: 0; animation: sellar .5s cubic-bezier(.3, 1.4, .5, 1) var(--d, 0s) forwards; }
+    .sello.anim::before {
+        content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 3px solid #fff; opacity: 0;
+        animation: onda .6s ease-out calc(var(--d, 0s) + .28s) forwards;
+    }
+    @keyframes sellar {
+        0% { opacity: 0; transform: scale(1.9) rotate(-22deg); }
+        55% { opacity: 1; transform: scale(.88) rotate(4deg); }
+        100% { opacity: 1; transform: scale(1) rotate(0); }
+    }
+    @keyframes onda { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.45); } }
+    .tarjeta.golpe { animation: subir .45s cubic-bezier(.2, .8, .2, 1) both, temblor .18s ease-out var(--dg, 0s); }
+    @keyframes temblor { 30% { transform: translateY(2px); } }
+
+    /* El próximo casillero "respira" para mostrar dónde va el sello que viene */
+    .sello.proximo { animation: respirar 1.6s ease-in-out var(--d, 0s) infinite; }
+    @keyframes respirar { 0%, 100% { transform: scale(1); border-color: rgba(255, 255, 255, .45); } 50% { transform: scale(1.06); border-color: #fff; } }
+
+    /* Tarjeta completa: el caballo de premio festeja */
+    .sello.premio.listo { background: #fff; animation: festejo 1.1s ease-in-out var(--d, 0s) 2 both; box-shadow: 0 0 0 6px rgba(255, 255, 255, .25); }
+    @keyframes festejo { 0%, 100% { transform: rotate(0) scale(1); } 20% { transform: rotate(-10deg) scale(1.12); } 40% { transform: rotate(8deg) scale(1.12); } 60% { transform: rotate(-5deg) scale(1.06); } 80% { transform: rotate(3deg); } }
+    .confeti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .confeti i { position: absolute; top: -10px; width: 8px; height: 12px; border-radius: 2px; opacity: 0; animation: caer 2.4s ease-in var(--d) forwards; }
+    @keyframes caer { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(520px) rotate(540deg); } }
+
+    .barra { margin: 22px auto 0; max-width: 300px; height: 8px; border-radius: 999px; background: rgba(1, 50, 63, .16); overflow: hidden; }
+    .barra span { display: block; height: 100%; width: 0; border-radius: inherit; background: #fff; transition: width 1s cubic-bezier(.2, .8, .2, 1); }
+    .t-faltan { margin: 10px 0 0; text-align: center; font-size: .9rem; font-weight: 700; color: var(--dark); }
+
+    .acciones { display: grid; gap: 10px; margin-top: 16px; }
+    .leyenda { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin: 14px 0 0; font-size: .75rem; color: var(--muted); }
+    .leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+    .leyenda img { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; }
+
+    /* Cargando: el caballo galopa */
+    .cargando { text-align: center; padding: 40px 20px; }
+    .cargando img { width: 70px; animation: galope .5s ease-in-out infinite alternate; }
+    .cargando p { margin: 12px 0 0; color: var(--muted); font-size: .9rem; }
+    @keyframes galope { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-8px) rotate(3deg); } }
+
+    .prueba { margin: 0 0 12px; text-align: center; font-size: .72rem; font-weight: 700; color: #b45309; background: #fef3c7; border-radius: 999px; padding: 6px 12px; }
+</style>
+</head>
+<body>
+<div class="tinte-arriba" aria-hidden="true"></div>
+
+<header class="portada">
+    <div class="top">
+        <a class="atras" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Inicio</a>
+        <div class="logo"><img class="caballo" src="css/img/Corcega_Logo_Blanco.png" alt="" width="24" height="28"><img class="marca" src="css/img/Corcega_Logo_Letras_Blanco.png" alt="Córcega Café" width="92" height="27"></div>
+    </div>
+    <h1 id="saludo">Tu tarjeta Corceguera</h1>
+    <p class="bajada" id="bajada">Buscando tus sellos…</p>
+</header>
+
+<main>
+    <p class="prueba" id="aviso-prueba" hidden></p>
+
+    <div class="card cargando" id="cargando">
+        <img src="css/img/Corcega_Logo_Original.png" alt="">
+        <p>Buscando tu tarjeta…</p>
+    </div>
+
+    <section class="tarjeta" id="tarjeta" hidden aria-labelledby="t-titulo">
+        <div class="confeti" id="confeti" aria-hidden="true"></div>
+        <div class="t-cab"><span>Club Córcega</span><span class="t-cuenta" id="cuenta"></span></div>
+        <p class="t-sub">Completá la tarjeta y te invitamos</p>
+        <h2 class="t-titulo" id="t-titulo">Un cafecito</h2>
+        <div class="sellos" id="sellos" role="img"></div>
+        <div class="barra" aria-hidden="true"><span id="barra"></span></div>
+        <p class="t-faltan" id="faltan"></p>
+    </section>
+
+    <p class="leyenda" id="leyenda" hidden></p>
+
+    <div class="card resultado" id="no-encontrado" hidden>
+        <div class="ico-grande"><img src="css/img/Corcega_Logo_Original.png" alt=""></div>
+        <h2>No encontramos ese DNI</h2>
+        <p id="no-encontrado-txt"></p>
+        <div class="acciones">
+            <a class="btn" id="btn-registrar" href="registro.html">Registrarme gratis</a>
+            <a class="btn claro" href="consulta-cliente.html">Probar con otro DNI</a>
+        </div>
+    </div>
+
+    <div class="card resultado" id="error" hidden>
+        <h2>Uy, no pudimos cargar tu tarjeta</h2>
+        <p>Revisá tu conexión y probá de nuevo.</p>
+        <button type="button" class="btn" onclick="location.reload()">Reintentar</button>
+    </div>
+
+    <p class="alt" id="otro-dni" hidden>¿No sos vos? <a href="consulta-cliente.html">Buscar otro DNI</a></p>
+
+    <div class="centro"><a class="ig" href="https://www.instagram.com/corcegacafe" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8" fill="currentColor"/></svg>Seguinos <span>@corcegacafe</span></a></div>
+    <div id="estado-accesible" class="sr" aria-live="polite" aria-atomic="true"></div>
+</main>
+
+<footer>
+    © <span id="anio"></span> Córcega Café · by
+    <a href="https://filgueira.dev" target="_blank" rel="noopener" aria-label="Filgueira.dev"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 100" height="13" aria-hidden="true"><polygon points="45,5 84,27.5 84,72.5 45,95 6,72.5 6,27.5" fill="#D94040"/><text x="45" y="70" text-anchor="middle" font-family="Arial Black,sans-serif" font-size="54" font-weight="900" fill="white">F</text><text x="100" y="76" font-family="Arial,Helvetica,sans-serif" font-size="66" font-weight="700"><tspan fill="#1a1a1a">Filgueira</tspan><tspan fill="#D94040">.dev</tspan></text></svg></a>
+</footer>
+
+<script type="module">
+import { db } from './js/firebase-config.js';
+import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+// PRUEBA del diseño nuevo: no escribe logs ni manda eventos (estado.html sigue siendo la real).
+// Para ver otros casos sin tocar la base: &sellos=8  &cumple=1  &insta=1
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const dni = (params.get('dni') || '').trim();
+const META = 8;
+const IMG = {
+    caballo: 'css/img/Corcega_Logo_Blanco.png',
+    tiza: 'css/img/Corcega_Logo_Blanco.png',
+    premio: 'css/img/Corcega_Logo_Original.png',
+    cumple: 'css/img/sello_cumpleanos.png',
+    insta: 'css/img/Corcega_Logo_Original_Insta.png',
+};
+const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('anio').textContent = new Date().getFullYear();
+$('btn-registrar').href = `registro.html?dni=${encodeURIComponent(dni)}`;
+
+function mostrar(id) {
+    ['cargando', 'tarjeta', 'no-encontrado', 'error'].forEach(x => { $(x).hidden = x !== id; });
+}
+
+async function cargar() {
+    if (!dni) { location.replace('consulta-cliente.html'); return; }
+    let data;
+    try {
+        const snap = await getDoc(doc(db, 'clientes', dni));
+        if (!snap.exists()) {
+            $('saludo').textContent = 'Tu tarjeta Corceguera';
+            $('bajada').textContent = 'Todavía no tenés tarjeta, pero se arregla en un minuto.';
+            $('no-encontrado-txt').innerHTML = `El DNI <strong>${dni.replace(/[<>&"]/g, '')}</strong> no está en el Club Córcega. Registrate gratis y empezá a sumar sellos.`;
+            mostrar('no-encontrado');
+            return;
+        }
+        data = snap.data();
+    } catch (e) {
+        console.error(e);
+        $('bajada').textContent = '';
+        mostrar('error');
+        return;
+    }
+
+    // Overrides de prueba (solo cambian lo que se ve en esta página)
+    const prueba = [];
+    if (params.has('sellos')) { data.cafes = Number(params.get('sellos')); prueba.push(`${data.cafes} sellos`); }
+    if (params.has('cumple')) { data.sello_cumpleanios_activo = params.get('cumple') === '1'; prueba.push('cumple ' + (data.sello_cumpleanios_activo ? 'sí' : 'no')); }
+    if (params.has('insta')) { data.sigue_instagram = params.get('insta') === '1'; data.sello_instagram_usado = false; prueba.push('insta ' + (data.sigue_instagram ? 'sí' : 'no')); }
+    if (prueba.length) { $('aviso-prueba').hidden = false; $('aviso-prueba').textContent = 'Vista de prueba: ' + prueba.join(' · '); }
+
+    pintar(data);
+}
+
+function pintar(data) {
+    const nombre = String(data.nombre || '').trim().split(/\s+/)[0] || 'Corceguero';
+    const cafes = parseInt(data.cafes) || 0;   // igual que estado.html
+    const completa = cafes >= META;
+    const faltan = META - cafes;
+
+    $('saludo').textContent = `Hola, ${nombre.charAt(0).toUpperCase() + nombre.slice(1).toLowerCase()}`;
+    $('bajada').textContent = completa ? '¡Completaste la tarjeta! El próximo café va por la casa.' : 'Así viene tu tarjeta del Club Córcega.';
+    $('cuenta').textContent = `${Math.min(cafes, META)} / ${META}`;
+    $('faltan').textContent = completa ? '¡El próximo lo invitamos nosotros! 🎉' : `Te ${faltan === 1 ? 'falta 1 sello' : `faltan ${faltan} sellos`} para tu cafecito`;
+    $('estado-accesible').textContent = completa
+        ? `Tenés ${META} sellos. El próximo café es gratis.`
+        : `Tenés ${cafes} sello${cafes === 1 ? '' : 's'}. Te faltan ${faltan} para tu café gratis.`;
+    $('sellos').setAttribute('aria-label', `${cafes} de ${META} sellos`);
+
+    // Mismo reparto que estado.html: el sello de cumple y el de Instagram ocupan casilleros y cuentan como café
+    const cumple = data.sello_cumpleanios_activo === true;
+    const insta = data.sigue_instagram === true && data.sello_instagram_usado === false;
+    let restantes = cafes, usoCumple = false, usoInsta = false;
+    const casilleros = [];
+    for (let i = 1; i <= 9; i++) {
+        if (cumple && !usoCumple) { casilleros.push({ tipo: 'cumple' }); usoCumple = true; restantes--; }
+        else if (insta && !usoInsta) { casilleros.push({ tipo: 'insta' }); usoInsta = true; restantes--; }
+        else if (restantes > 0) { casilleros.push({ tipo: 'lleno' }); restantes--; }
+        else if (i === 9) casilleros.push({ tipo: 'premio' });
+        else casilleros.push({ tipo: 'vacio' });
+    }
+
+    const PASO = 0.17, INICIO = 0.45;
+    let n = 0;
+    $('sellos').innerHTML = casilleros.map((c, i) => {
+        const lleno = ['lleno', 'cumple', 'insta'].includes(c.tipo);
+        const d = lleno ? INICIO + (n++) * PASO : 0;
+        const clases = ['sello'];
+        let estilo = '';
+        if (c.tipo === 'vacio') clases.push('vacio');
+        if (c.tipo === 'cumple' || c.tipo === 'insta') { clases.push('especial'); estilo = `background-image:url('${IMG[c.tipo]}');`; }
+        if (c.tipo === 'premio') clases.push('premio');
+        if (lleno && !quieto) clases.push('anim');
+        return `<div class="${clases.join(' ')}" style="${estilo}--d:${d}s"><img src="${c.tipo === 'premio' ? IMG.premio : IMG.caballo}" alt=""></div>`;
+    }).join('');
+
+    const fin = INICIO + n * PASO + 0.35;
+    // Por las dudas (navegadores que no corren animaciones): al terminar, los sellos quedan visibles sí o sí
+    setTimeout(() => document.querySelectorAll('.sello.anim').forEach(el => el.classList.remove('anim')), (fin + 1) * 1000);
+    const celdas = $('sellos').children;
+    if (!completa) {
+        const prox = casilleros.findIndex(c => c.tipo === 'vacio');
+        if (prox >= 0) { celdas[prox].classList.add('proximo'); celdas[prox].style.setProperty('--d', quieto ? '0s' : fin + 's'); }
+    } else {
+        if (casilleros[8].tipo === 'premio') celdas[8].classList.add('listo'); celdas[8].style.setProperty('--d', quieto ? '0s' : fin + 's');
+        if (!quieto) confeti(fin);
+    }
+
+    // Leyenda de los sellos especiales (si hay)
+    const ley = [];
+    if (casilleros.some(c => c.tipo === 'cumple')) ley.push(`<span><img src="${IMG.cumple}" alt="">Sello de cumpleaños</span>`);
+    if (casilleros.some(c => c.tipo === 'insta')) ley.push(`<span><img src="${IMG.insta}" alt="">Sello por seguirnos</span>`);
+    $('leyenda').innerHTML = ley.join('');
+    $('leyenda').hidden = !ley.length;
+
+    mostrar('tarjeta');
+    $('otro-dni').hidden = false;
+    // La barra se llena junto con los sellos
+    setTimeout(() => { $('barra').style.width = (Math.min(Math.max(cafes, 0), META) / META * 100) + '%'; }, quieto ? 0 : INICIO * 1000);
+}
+
+function confeti(delay) {
+    const colores = ['#fff', '#01323f', '#f5c842', '#2ca66b', '#fbf7f0'];
+    $('confeti').innerHTML = Array.from({ length: 36 }, (_, i) =>
+        `<i style="left:${Math.random() * 100}%;background:${colores[i % colores.length]};--d:${(delay + Math.random() * .6).toFixed(2)}s;transform:rotate(${Math.random() * 180}deg)"></i>`).join('');
+}
+
+cargar();
+</script>
+</body>
+</html>

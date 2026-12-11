@@ -236,6 +236,10 @@
           "destination": "/estado.html"
         },
         {
+          "source": "/estado2",
+          "destination": "/estado2.html"
+        },
+        {
           "source": "/estado-new",
           "destination": "/estado-new.html"
         },

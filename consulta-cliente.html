@@ -1,10 +1,13 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <!-- SEO GOOGLE INICIO -->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Siempre en modo claro: que el navegador no lo oscurezca (Chrome, Samsung, modo noche de Brave/Dark Reader) -->
+<meta name="color-scheme" content="only light">
+<meta name="darkreader-lock">
+<meta name="theme-color" content="#01323f">
+<!-- SEO GOOGLE INICIO -->
   <meta name="description" content="Sumá cafecitos con tu DNI en Córcega y canjeá el tuyo ☕">
   <meta name="keywords" content="cafecito, fidelización, Córcega, café gratis, rebeldía cafetera, cafe de especialidad">
   <meta name="author" content="Córcega Cafe">
@@ -13,62 +16,78 @@
   <meta property="og:image" content="https://corcegacafe.com.ar/css/img/logo-corcega-color.png">
   <meta property="og:url" content="https://corcegacafe.com.ar">
   <!-- SEO GOOGLE FIN -->
-  
-  <link rel="icon" href="favicon.ico" type="image/x-icon" />
-  <title>Consulta cliente</title>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display&family=Syncopate&display=swap" rel="stylesheet"> <!-- Tipografías personalizadas --> <!--//Agrego para uso de letra -->
-  <link rel="stylesheet" href="css/style.css">
-
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-NXMC00DZ81"></script>
-  <script>
+<link rel="icon" href="/favicon.ico">
+<title>Tu tarjeta Corceguera | Córcega Café</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/club.css?v=1">
+<style>
+    .dni { height: 62px; text-align: center; font-size: 1.4rem; font-weight: 700; letter-spacing: .12em; }
+    .dni::placeholder { letter-spacing: .02em; font-weight: 500; font-size: 1.05rem; }
+</style>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-NXMC00DZ81"></script>
+<script>
     window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
+    function gtag() { dataLayer.push(arguments); }
     gtag('js', new Date());
     gtag('config', 'G-NXMC00DZ81');
-  </script>
-<!-- Siempre en modo claro: que el navegador no lo oscurezca (Chrome, Samsung, modo noche de Brave/Dark Reader) -->
-<meta name="color-scheme" content="only light">
-<meta name="darkreader-lock">
+</script>
 </head>
 <body>
-  <div class="menu-style">
-    <h1>☕ <strong>Consultá cómo venís</strong></h1>
-    <h2>Ingresá tu DNI para ver el progreso</h2>
-    <form id="dniForm">
-      <input type="tel" name="dni" id="dni" placeholder="DNI" inputmode="numeric" pattern="[0-9]*" maxlength="8" required />
-      <button type="submit" class="btn-primary">Ver</button>
+<div class="tinte-arriba" aria-hidden="true"></div>
+
+<header class="portada">
+    <div class="top">
+        <a class="atras" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Inicio</a>
+        <div class="logo"><img class="caballo" src="css/img/Corcega_Logo_Blanco.png" alt="" width="24" height="28"><img class="marca" src="css/img/Corcega_Logo_Letras_Blanco.png" alt="Córcega Café" width="92" height="27"></div>
+    </div>
+    <h1>Tu tarjeta Corceguera</h1>
+    <p class="bajada">Poné tu DNI y mirá cuántos sellos llevás.</p>
+</header>
+
+<main>
+    <form class="card" id="dniForm" novalidate>
+        <div class="campo" id="campo-dni" style="margin-bottom:0">
+            <label for="dni">Tu DNI</label>
+            <input class="dni" type="tel" name="dni" id="dni" placeholder="Sin puntos ni espacios" inputmode="numeric" maxlength="8" autocomplete="off" required>
+            <p class="error" id="error-dni" role="alert"></p>
+        </div>
+        <button type="submit" class="btn" style="margin-top:14px">Ver mi tarjeta <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+        <p class="alt">¿Todavía no sos del club? <a href="/registro">Registrate gratis</a></p>
     </form>
-  <div class="logout">
-    <a href="/" class="volver">Volver</a>
-  </div>
-    <footer style="margin-top: 30px;">
-      <p style="color: white; font-family: 'Playfair Display', serif; text-transform: uppercase; font-size: 17px; display: block; margin-top: 6px;">
-      Seguinos en Instagram<br>
-        <a href="https://www.instagram.com/corcegacafe" target="_blank" style="color: white; text-transform: lowercase; text-decoration: none;">@corcegacafe</a>
-      </p>
-    </footer>
-  </div>
 
-  <!-- Firebase desde archivo externo -->
-  <script type="module">
+    <div class="centro"><a class="ig" href="https://www.instagram.com/corcegacafe" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8" fill="currentColor"/></svg>Seguinos <span>@corcegacafe</span></a></div>
+</main>
+
+<footer>
+    © <span id="anio"></span> Córcega Café · by
+    <a href="https://filgueira.dev" target="_blank" rel="noopener" aria-label="Filgueira.dev"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 100" height="13" aria-hidden="true"><polygon points="45,5 84,27.5 84,72.5 45,95 6,72.5 6,27.5" fill="#D94040"/><text x="45" y="70" text-anchor="middle" font-family="Arial Black,sans-serif" font-size="54" font-weight="900" fill="white">F</text><text x="100" y="76" font-family="Arial,Helvetica,sans-serif" font-size="66" font-weight="700"><tspan fill="#1a1a1a">Filgueira</tspan><tspan fill="#D94040">.dev</tspan></text></svg></a>
+</footer>
+
+<!-- Firebase desde archivo externo -->
+<script type="module">
     import { app } from './js/firebase-config.js';
-    import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics.js";
-    const analytics = getAnalytics(app);
-  </script>
-
-  <script>
-    document.addEventListener("DOMContentLoaded", () => {
-      const form = document.getElementById("dniForm");
-      form.addEventListener("submit", function(event) {
-        event.preventDefault();
-        const dniInput = document.getElementById("dni");
-        if (dniInput && dniInput.value.trim()) {
-          const dni = dniInput.value.trim();
-          window.location.href = `estado.html?dni=${encodeURIComponent(dni)}`;
+    import { getAnalytics } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics.js';
+    getAnalytics(app);
+</script>
+<script>
+    document.getElementById('anio').textContent = new Date().getFullYear();
+    const input = document.getElementById('dni');
+    const error = document.getElementById('error-dni');
+    input.addEventListener('input', () => { error.textContent = ''; input.parentElement.classList.remove('con-error'); });
+    document.getElementById('dniForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const dni = input.value.trim();
+        if (!dni || !/^[0-9]*$/.test(dni)) {
+            error.textContent = dni ? 'El DNI va solo con números.' : 'Escribí tu DNI para buscar tu tarjeta.';
+            input.parentElement.classList.add('con-error');
+            input.focus();
+            return;
         }
-      });
+        location.href = `estado.html?dni=${encodeURIComponent(dni)}`;
     });
-  </script>
+</script>
 </body>
 </html>
