@@ -236,10 +236,6 @@
           "destination": "/estado.html"
         },
         {
-          "source": "/estado2",
-          "destination": "/estado2.html"
-        },
-        {
           "source": "/estado-new",
           "destination": "/estado-new.html"
         },
@@ -362,6 +358,16 @@
         {
           "source": "/inicio-nuevo.html",
           "destination": "/",
+          "type": 301
+        },
+        {
+          "source": "/estado2",
+          "destination": "/estado",
+          "type": 301
+        },
+        {
+          "source": "/estado2.html",
+          "destination": "/estado",
           "type": 301
         }
       ]
