@@ -47,6 +47,7 @@ let pedidos = [];
 let idsVistos = null;
 let desuscribir = null;
 let fechaPedidos = isoDe(new Date());
+let hoyVisto = fechaPedidos;   // para notar el cambio de día con el panel abierto
 let iniciadoPedidos = false, iniciadoConfig = false, cfgCargada = null;
 
 // ═══ Config (se usa en las dos secciones) ═══════════════════════════════════
@@ -104,7 +105,20 @@ function montarPedidos() {
         if (b.dataset.comanda) verComanda(b.dataset.comanda);
     };
     // Las franjas que ya pasaron se atenúan: refresco cada minuto
-    setInterval(() => { if (desuscribir && pedidos.length) renderPedidos(); }, 60000);
+    setInterval(() => { if (!revisarCambioDeDia() && desuscribir && pedidos.length) renderPedidos(); }, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarCambioDeDia(); });
+}
+
+// Si el panel quedó abierto de un día para el otro mirando "Hoy", pasa solo al
+// día nuevo (si no, los pedidos de hoy no aparecían hasta recargar).
+function revisarCambioDeDia() {
+    const hoy = isoDe(new Date());
+    if (hoy === hoyVisto) return false;
+    if (fechaPedidos === hoyVisto) fechaPedidos = hoy;
+    hoyVisto = hoy;
+    renderSelectorDia();
+    if (desuscribir) escucharPedidos();
+    return true;
 }
 
 function renderSelectorDia() {
@@ -379,7 +393,7 @@ function renderConfig() {
     marcar('rt-cfg-modo', cfg.modo);
     $('rt-sub-modo').textContent = cfg.modo === 'real'
         ? 'Real: se guardan, llegan por Telegram y mail, y aparecen en Pedidos. No se imprimen.'
-        : 'Simulación: se guardan como "Simulado" y aparecen en Pedidos, pero no avisan por Telegram ni mail. Al pasar a Real se borran todos.';
+        : 'Simulación: se guardan como "Simulado" y aparecen en Pedidos, no avisan por Telegram y los mails (del cliente y del local) llegan solo a emilianofilgueira@gmail.com. Al pasar a Real se borran todos.';
     marcar('rt-cfg-acceso', cfg.acceso);
     $('rt-sub-acceso').textContent = cfg.acceso === 'todos' ? 'Cualquier cliente logueado.' : 'Solo los usuarios del panel. Los clientes ven "Muy pronto".';
     $('rt-aviso-acceso').hidden = cfg.acceso !== 'todos';
@@ -643,6 +657,7 @@ function bindConfianza() {
 // ═══ API para admin-new.html (navigateTo) ══════════════════════════════════
 export async function abrirPedidos() {
     if (!iniciadoPedidos) { iniciadoPedidos = true; montarPedidos(); }
+    revisarCambioDeDia();
     renderSelectorDia();
     if (!desuscribir) escucharPedidos();
     try { await cargarConfig(); } catch (e) { console.error(e); }
