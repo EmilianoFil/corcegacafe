@@ -2152,7 +2152,13 @@ function _clarusStatusBadge(orden) {
         (orden.historial || []).some(h => h.estado === 'pagado');
 
     if (status === 'synced') {
-        return `<span style="display:inline-flex;align-items:center;gap:4px;background:#eafff1;color:#1b7a50;border:1px solid #b2dfdb;border-radius:6px;padding:4px 8px;font-size:10px;font-weight:700;">✓ Enviado</span>`;
+        // Reenviar también acá: hasta dic 2026 se marcaba "Enviado" aunque no llegara.
+        // ClarusHub no duplica (idempotente por ítem), así que reenviar una que sí llegó no hace nada.
+        return `
+        <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+            <span style="display:inline-flex;align-items:center;gap:4px;background:#eafff1;color:#1b7a50;border:1px solid #b2dfdb;border-radius:6px;padding:4px 8px;font-size:10px;font-weight:700;">✓ Enviado</span>
+            <button onclick="window.tiendaAdmin.reenviarOrdenAClarus('${orden.id}')" title="Volver a enviar (no duplica si ya está en ClarusHub)" style="background:none;color:#d86634;border:1px solid #d86634;border-radius:6px;padding:3px 8px;font-size:10px;font-weight:800;cursor:pointer;">↑ Reenviar</button>
+        </div>`;
     }
     if (status === 'reversed') {
         return `<span style="display:inline-flex;align-items:center;gap:4px;background:#f5f5f5;color:#888;border:1px solid #ddd;border-radius:6px;padding:4px 8px;font-size:10px;font-weight:700;">↩ Revertido</span>`;
