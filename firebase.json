@@ -273,7 +273,10 @@
         },
         {
           "source": "/producto",
-          "destination": "/producto.html"
+          "function": {
+            "functionId": "paginaProducto",
+            "region": "us-central1"
+          }
         },
         {
           "source": "/qr",
@@ -322,6 +325,20 @@
         {
           "source": "/tiendaprueba",
           "destination": "/tiendaprueba.html"
+        },
+        {
+          "source": "/menu",
+          "function": {
+            "functionId": "paginaMenu",
+            "region": "us-central1"
+          }
+        },
+        {
+          "source": "/sitemap.xml",
+          "function": {
+            "functionId": "sitemapXml",
+            "region": "us-central1"
+          }
         }
       ],
       "headers": [
@@ -368,6 +385,26 @@
         {
           "source": "/estado2.html",
           "destination": "/estado",
+          "type": 301
+        },
+        {
+          "source": "/carta.html",
+          "destination": "/carta",
+          "type": 301
+        },
+        {
+          "source": "/tienda.html",
+          "destination": "/tienda",
+          "type": 301
+        },
+        {
+          "source": "/registro.html",
+          "destination": "/registro",
+          "type": 301
+        },
+        {
+          "source": "/producto.html",
+          "destination": "/producto",
           "type": 301
         }
       ]

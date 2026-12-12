@@ -98,7 +98,7 @@ async function loadRelatedProducts(ids, currentId) {
         if (!section || !grid) return;
 
         grid.innerHTML = related.map(p => `
-            <a href="producto.html?id=${p.id}" class="related-card">
+            <a href="producto?id=${p.id}" class="related-card">
                 <div class="related-card-img">
                     <img src="${p.imagenUrl || 'https://placehold.co/400x400/fdfcf7/01323f?text=Córcega'}"
                          alt="${p.nombre}"
@@ -131,7 +131,7 @@ function renderProductDetail() {
     // SEO dinámico
     const seoTitle = `${p.nombre} | Córcega Café`;
     const seoDesc = ((p.descripcion || p.nombre).slice(0, 140)) + ' — Pedí online en Córcega Café, Caballito.';
-    const seoUrl = `https://corcegacafe.com.ar/producto.html?id=${p.id}`;
+    const seoUrl = `https://corcegacafe.com.ar/producto?id=${p.id}`;
     const seoImage = p.imagenUrl || 'https://corcegacafe.com.ar/css/img/og-imagen.jpg';
 
     document.title = seoTitle;

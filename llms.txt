@@ -1,0 +1,26 @@
+# Córcega Café
+
+> Cafetería de especialidad en Caballito, Buenos Aires (Argentina). Café de especialidad, brunch, pastelería artesanal, opciones sin TACC y veganas, y tortas de encargo. Atención en el local y pedidos para pasar a retirar. No hace delivery.
+
+## Datos del local
+
+- Dirección: Av. Donato Álvarez 309, Caballito, Ciudad Autónoma de Buenos Aires (C1406BOB), Argentina
+- Horario: martes a domingo de 8 a 20 hs. Lunes cerrado.
+- Teléfono: +54 11 7125-3113
+- Instagram: https://www.instagram.com/corcegacafe
+- Cómo llegar: https://maps.google.com/?q=Av+Donato+Alvarez+309+Caballito+Buenos+Aires
+- Precios en pesos argentinos (ARS).
+
+## Páginas
+
+- [Carta en texto, con precios](https://corcegacafe.com.ar/menu): todas las secciones y platos de la carta actual, con precios y etiquetas (vegano, vegetariano, sin TACC). Se actualiza sola desde la carta del local.
+- [Carta con fotos](https://corcegacafe.com.ar/carta): la misma carta, con fotos, filtros y versiones en inglés, portugués y coreano.
+- [Tienda online](https://corcegacafe.com.ar/tienda): tortas, pastelería de encargo, experiencias y merch. Se paga online y se retira en el local.
+- [Pedí y retirá](https://corcegacafe.com.ar/pediyretira): pedidos de la carta para pasar a buscar por el local (requiere cuenta).
+- [Club de cafecitos](https://corcegacafe.com.ar/registro): programa de fidelidad con el DNI. Cada café suma un sello; con 8 sellos, el próximo café es gratis.
+
+## Preguntas frecuentes
+
+- ¿Hacen delivery? No. Los pedidos se retiran en el local.
+- ¿Hacen tortas de encargo? Sí, desde la tienda online.
+- ¿Tienen opciones sin TACC? Sí, hay una sección de pastelería sin TACC en la carta.

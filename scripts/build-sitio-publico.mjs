@@ -46,12 +46,17 @@ recorrer(OUT);
 // para cualquier dirección que no exista (detecta sola qué texto mostrar).
 if (existsSync(join(OUT, 'mantenimiento.html'))) copyFileSync(join(OUT, 'mantenimiento.html'), join(OUT, '404.html'));
 
+// /producto lo arma la función paginaProducto (functions/seo.js) a partir de esta copia
+// de producto.html: /producto.html redirige a /producto, así que la plantilla va aparte
+// (en la raíz, para que sus rutas relativas a css/ y js/ sigan andando si se abre directo).
+copyFileSync(join(OUT, 'producto.html'), join(OUT, 'plantilla-producto.html'));
+
 // GitHub Pages sirve /carta como /carta.html: firebase.json tiene una regla por página.
 // Si se agrega una página nueva y falta su regla, avisar.
 const reglas = JSON.parse(readFileSync(join(ROOT, 'firebase.json'), 'utf8'))
-    .hosting.find(h => h.site === 'corcega-web').rewrites.map(r => r.destination);
+    .hosting.find(h => h.site === 'corcega-web').rewrites.map(r => r.destination || `${r.source}.html`);
 const paginas = readdirSync(OUT).filter(f => f.endsWith('.html'));
-const faltan = paginas.filter(p => !['index.html', '404.html'].includes(p) && !reglas.includes(`/${p}`));
+const faltan = paginas.filter(p => !['index.html', '404.html', 'plantilla-producto.html'].includes(p) && !reglas.includes(`/${p}`));
 if (faltan.length) console.warn(`⚠️  Falta la regla sin ".html" en firebase.json para: ${faltan.join(', ')}`);
 
 console.log(`✔ hosting-public/ listo: ${paginas.length} páginas`);

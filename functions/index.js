@@ -3227,20 +3227,11 @@ exports.publicarRespuesta = onRequest(
   }
 );
 
-// Sitemap dinámico — genera XML con todos los productos activos de Firestore
-exports.sitemapXml = onRequest({ region: "us-central1" }, async (req, res) => {
-  const snap = await db.collection("productos").where("activo", "==", true).get();
-  const base = "https://corcegacafe.com.ar";
-  const hoy = new Date().toISOString().split("T")[0];
-  const urls = [
-    `  <url><loc>${base}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
-    `  <url><loc>${base}/tienda.html</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>`,
-    ...snap.docs.map((d) => `  <url><loc>${base}/producto.html?id=${d.id}</loc><lastmod>${hoy}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>`),
-  ];
-  res.set("Content-Type", "application/xml");
-  res.set("Cache-Control", "public, max-age=3600");
-  res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>`);
-});
+// SEO: sitemap automático, productos y carta en texto ya escritos en el HTML (ver functions/seo.js)
+const seo = require("./seo");
+exports.sitemapXml = seo.sitemapXml;
+exports.paginaProducto = seo.paginaProducto;
+exports.paginaMenu = seo.paginaMenu;
 
 // Contador de shares — las reglas de Firestore exigen login para escribir en
 // carta_plato_stats, pero compartir no requiere login: se incrementa server-side
@@ -3303,8 +3294,8 @@ exports.sharePlato = onRequest({ region: "us-central1" }, async (req, res) => {
   const pathMatch = req.path.match(/^\/p\/([^/]+)/);
   const id = (pathMatch?.[1] || req.query.p || "").toString();
   const cartaUrl = id
-    ? `https://corcegacafe.com.ar/carta.html?plato=${encodeURIComponent(id)}`
-    : "https://corcegacafe.com.ar/carta.html";
+    ? `https://corcegacafe.com.ar/carta?plato=${encodeURIComponent(id)}`
+    : "https://corcegacafe.com.ar/carta";
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));

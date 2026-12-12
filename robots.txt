@@ -1,31 +1,44 @@
+# Córcega Café — corcegacafe.com.ar
+# Todo el sitio público está abierto a buscadores y asistentes de IA.
+# Cada regla bloquea por prefijo: cubre /pagina y /pagina.html.
 User-agent: *
 Allow: /
 
 # Admin y autenticación
-Disallow: /admin.html
-Disallow: /admin-new.html
-Disallow: /admin-badges.html
-Disallow: /admin_estado_cliente.html
-Disallow: /emilianofil_admin.html
-Disallow: /emilianofil_corcega-menu.html
-Disallow: /panel.html
-Disallow: /login.html
-Disallow: /registro-admin.html
+Disallow: /admin
+Disallow: /emilianofil
+Disallow: /panel
+Disallow: /login
+Disallow: /registro-admin
+Disallow: /recuperar
+Disallow: /cliente
+Disallow: /graficos
+Disallow: /filtros
+Disallow: /menu-upload
+Disallow: /historial-sellos
+Disallow: /retirar-admin
 
-# Páginas transaccionales (sin valor para indexar)
-Disallow: /checkout.html
-Disallow: /success.html
-Disallow: /seguimiento.html
-Disallow: /tienda-cuenta.html
-Disallow: /arrepentimiento.html
-Disallow: /cancelar.html
-Disallow: /estado.html
-Disallow: /estado-new.html
-Disallow: /consulta-cliente.html
-Disallow: /clientes-lista.html
-Disallow: /graficos.html
-Disallow: /graficos2.html
-Disallow: /filtros.html
-Disallow: /menu-upload.html
+# Páginas transaccionales y de cuenta (sin valor para indexar)
+Disallow: /checkout
+Disallow: /success
+Disallow: /seguimiento
+Disallow: /tienda-cuenta
+Disallow: /arrepentimiento
+Disallow: /cancelar
+Disallow: /estado
+Disallow: /consulta-cliente
+Disallow: /registro_
+
+# Pruebas, borradores y piezas internas
+Disallow: /_OLD
+Disallow: /carta-test
+Disallow: /carta-swipe
+Disallow: /tiendaprueba
+Disallow: /index-viejo
+Disallow: /muypronto
+Disallow: /email-
+Disallow: /footer-copyright
+Disallow: /plantilla-
+Disallow: /qr
 
 Sitemap: https://corcegacafe.com.ar/sitemap.xml

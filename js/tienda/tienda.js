@@ -226,7 +226,7 @@ function buildProductCard(p, index, zona = '') {
 
     return `
         <div class="product-card ${isAgotado ? 'agotado' : ''}" data-id="${p.id}" style="animation-delay: ${Math.min(index, 8) * 0.05}s${inactivo ? '; opacity:0.55; outline:2px dashed #f59e0b; outline-offset:2px;' : ''}">
-            <div class="product-img-container" onclick="window.location.href='producto.html?id=${p.id}'">
+            <div class="product-img-container" onclick="window.location.href='producto?id=${p.id}'">
                 ${catNombre ? `<span class="badge-categoria">${catNombre}</span>` : ''}
                 ${inactivo ? '<div style="position:absolute;top:8px;right:8px;z-index:5;background:#f59e0b;color:white;font-size:0.65rem;font-weight:800;padding:3px 8px;border-radius:20px;letter-spacing:0.05em;">INACTIVO</div>' : ''}
                 ${isAgotado ? '<div class="badge-agotado">AGOTADO</div>' : ''}
@@ -240,9 +240,9 @@ function buildProductCard(p, index, zona = '') {
                     <button class="card-carousel-btn next" onclick="event.stopPropagation(); window.moveGridCarousel('${zona}${p.id}', 1)">&#8250;</button>
                 ` : ''}
             </div>
-            <div class="product-info" onclick="window.location.href='producto.html?id=${p.id}'">
+            <div class="product-info" onclick="window.location.href='producto?id=${p.id}'">
                 <h3 class="product-title">
-                    ${p.nombre}
+                    <a href="producto?id=${p.id}" style="color:inherit;text-decoration:none;">${p.nombre}</a>
                     ${p.retiroInmediato ? `<span class="badge-retiro" onmouseenter="window._showRetiroTip(event,'${(p.textoRetiroInmediato || 'Disponible poco tiempo después de tu compra.').replace(/'/g, '&#39;')}')" onmouseleave="window._hideRetiroTip()">⚡ Retiro rápido</span>` : ''}
                 </h3>
                 <p class="product-desc">${p.descripcion || ''}</p>
