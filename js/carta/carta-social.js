@@ -1,5 +1,5 @@
 import { auth, db } from '../firebase-config.js';
-import { prepararBotonGoogle } from '../app-interna.js?v=1';
+import { prepararBotonGoogle } from '../app-interna.js?v=2';
 import {
     onAuthStateChanged, signInWithPopup, signInWithEmailAndPassword,
     createUserWithEmailAndPassword, signOut, GoogleAuthProvider,

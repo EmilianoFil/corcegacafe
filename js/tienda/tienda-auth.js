@@ -1,5 +1,5 @@
 import { app, db, auth } from '../firebase-config.js';
-import { prepararBotonGoogle, urlConCarritoTienda } from '../app-interna.js?v=1';
+import { prepararBotonGoogle, urlConCarritoTienda } from '../app-interna.js?v=2';
 import { 
     signInWithEmailAndPassword, 
     createUserWithEmailAndPassword, 
