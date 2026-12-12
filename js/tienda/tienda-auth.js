@@ -144,11 +144,8 @@ async function handleRegister() {
         console.error(err);
         if (err.code === 'auth/email-already-in-use') {
             // Ya tiene cuenta: lo llevamos a iniciar sesión con el mail cargado
-            alert("Ya tenés una cuenta con ese email. Iniciá sesión con tu clave (o con Google, si te registraste así). Si no te acordás la clave, tocá \"¿Olvidaste tu contraseña?\".");
-            const loginEmail = document.getElementById('login-email');
-            if (loginEmail) loginEmail.value = email;
-            if (typeof window.toggleAuth === 'function') window.toggleAuth('login');
-            document.getElementById('login-pass')?.focus();
+            // y un aviso con el estilo de la página (no el cartel del sistema)
+            avisoCuentaExistente(email);
             return;
         }
         const mensajes = {
@@ -159,6 +156,36 @@ async function handleRegister() {
         };
         alert(mensajes[err.code] || "No pudimos crear tu cuenta. Probá de nuevo en un ratito o escribinos por WhatsApp.");
     }
+}
+
+// Aviso arriba del login cuando alguien intenta registrarse con un mail que ya tiene cuenta
+function avisoCuentaExistente(email) {
+    const form = document.getElementById('login-form');
+    const loginEmail = document.getElementById('login-email');
+    if (loginEmail) loginEmail.value = email;
+    if (typeof window.toggleAuth === 'function') window.toggleAuth('login');
+    if (!form) return;
+
+    form.querySelector('.aviso-cuenta-existente')?.remove();
+    const aviso = document.createElement('div');
+    aviso.className = 'aviso-cuenta-existente';
+    aviso.setAttribute('role', 'status');
+    aviso.style.cssText = 'display:flex;flex-direction:column;gap:6px;background:#fff4e5;color:#8a4b00;' +
+        'border-radius:12px;padding:14px;margin-bottom:16px;font-size:.84rem;line-height:1.45;text-align:left;';
+    aviso.innerHTML = `
+        <b style="font-size:.95rem">¡Ya tenés cuenta con este mail! 🙌</b>
+        <span>Poné tu clave y tocá <b>Entrar</b>. Si te habías registrado con Google, usá ese botón.</span>
+        <a href="#" style="color:var(--naranja-accent,#d86634);font-weight:700;text-decoration:none;">No me acuerdo la clave →</a>`;
+    aviso.querySelector('a').addEventListener('click', (e) => {
+        e.preventDefault();
+        const forgotEmail = document.getElementById('forgot-email');
+        if (forgotEmail) forgotEmail.value = email;
+        window.toggleAuth?.('forgot');
+    });
+    const bajada = form.querySelector('p');
+    if (bajada) bajada.after(aviso); else form.prepend(aviso);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.getElementById('login-pass')?.focus({ preventScroll: true });
 }
 
 async function handleResetPassword() {
