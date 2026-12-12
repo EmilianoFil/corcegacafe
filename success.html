@@ -173,16 +173,13 @@
     </style>
 
     <!-- Google Analytics GA4 -->
+    <script src="js/analytics-interno.js"></script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-NXMC00DZ81"></script>
     <script>
         window.dataLayer = window.dataLayer || [];
         function gtag(){dataLayer.push(arguments);}
         gtag('js', new Date());
         gtag('config', 'G-NXMC00DZ81');
-    </script>
-    <!-- Google Ads conversion: PURCHASE -->
-    <script>
-        gtag('event', 'conversion_event_purchase', {});
     </script>
     <!-- Microsoft Clarity -->
     <script type="text/javascript">
@@ -361,14 +358,23 @@
         // el estado real del pedido en Firestore confirma que se pagó (webhook de MP,
         // o un admin marcándolo pagado a mano en caso de transferencia). Así un pedido
         // rechazado, abandonado o sin transferir nunca genera esta señal.
+        // La conversión de Google Ads (conversion_event_purchase) también va acá: antes se
+        // disparaba al abrir la página, aunque el pago no estuviera confirmado.
+        // Además se recuerda por pedido en localStorage, así recargar no la repite.
         function firePurchaseOnce(order) {
             if (purchaseFired) return;
             purchaseFired = true;
+            const claveMedida = 'compra_medida_' + orderId;
+            try {
+                if (localStorage.getItem(claveMedida)) return;
+                localStorage.setItem(claveMedida, '1');
+            } catch (e) { /* sin localStorage: queda solo la guarda por visita */ }
 
             const total = order.total ?? (order.items || []).reduce((s, i) => s + (i.precio * i.qty), 0);
             const items = order.items || [];
 
             if (typeof gtag === 'function') {
+                gtag('event', 'conversion_event_purchase', { transaction_id: orderId, currency: 'ARS', value: total });
                 gtag('event', 'purchase', {
                     transaction_id: orderId,
                     currency: 'ARS',

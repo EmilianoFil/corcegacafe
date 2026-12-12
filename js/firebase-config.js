@@ -1,3 +1,5 @@
+// Primero: apaga Analytics en el admin y en los dispositivos del equipo (ver el archivo)
+import "./analytics-interno.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";

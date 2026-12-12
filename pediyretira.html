@@ -404,6 +404,15 @@
 <!-- Siempre en modo claro: que el navegador no lo oscurezca (Chrome, Samsung, modo noche de Brave/Dark Reader) -->
 <meta name="color-scheme" content="only light">
 <meta name="darkreader-lock">
+<!-- Google Analytics GA4 (mismos eventos de ecommerce que la tienda, lista "Pedí y retirá") -->
+<script src="js/analytics-interno.js"></script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-NXMC00DZ81"></script>
+<script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-NXMC00DZ81');
+</script>
 </head>
 <body>
 
@@ -1008,6 +1017,7 @@ function abrirPlato(id) {
     $('mp-tags').innerHTML = (p.tags ?? []).filter(t => TAGS[t]).map(t => `<span class="tag">${TAGS[t]}</span>`).join('');
     renderModalCant();
     abrir('modal-plato');
+    medir('view_item', [itemGA(p)]);
     $('mp-agregar').focus();
 }
 
@@ -1024,11 +1034,28 @@ function cambiarCantidad(id, delta) {
     const antes = carrito.get(id) || 0;
     const nueva = Math.max(0, Math.min(20, antes + delta));
     if (nueva) carrito.set(id, nueva); else carrito.delete(id);
+    if (nueva > antes && plato(id)) medir('add_to_cart', [itemGA(plato(id), nueva - antes)]);
     refrescarPlato(id);
     actualizarCarrito();
     if (!$('cajon').hidden && panelActual === 'pedido') renderItemsPedido();
     return nueva - antes;
 }
+
+// ─── Analytics (GA4) ────────────────────────────────────────────────────────
+// Mismos eventos que la tienda; item_list_name / affiliation separan Pedí y retirá en los informes.
+const LISTA_GA = 'Pedí y retirá';
+const itemGA = (p, quantity = 1, index) => ({
+    item_id: p.id, item_name: p.nombre, item_list_name: LISTA_GA,
+    item_category: secciones.find(s => s.id === p.seccionId)?.nombre || '',
+    price: p.precio, quantity, ...(index != null ? { index } : {}),
+});
+function medir(evento, items, extra = {}) {
+    if (typeof gtag !== 'function' || !items.length) return;
+    const valor = evento === 'view_item_list' ? {}   // una lista no tiene "valor"
+        : { currency: 'ARS', value: items.reduce((s, i) => s + i.price * i.quantity, 0) };
+    gtag('event', evento, { item_list_name: LISTA_GA, ...valor, items, ...extra });
+}
+const itemsCarritoGA = () => [...carrito].filter(([id]) => plato(id)).map(([id, c]) => itemGA(plato(id), c));
 
 const totalCarrito = () => [...carrito].reduce((s, [id, c]) => s + (plato(id)?.precio || 0) * c, 0);
 const cantCarrito  = () => [...carrito.values()].reduce((s, c) => s + c, 0);
@@ -1171,6 +1198,7 @@ function abrirPedido() {
         toast('Los pedidos para retirar abren muy pronto. ¡Gracias por la paciencia!');
         return;
     }
+    if (!clavePedido) medir('begin_checkout', itemsCarritoGA());
     clavePedido = clavePedido || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
     renderHorarios();
     renderPagos();
@@ -1223,6 +1251,9 @@ async function confirmarPedido() {
         });
         pedido = { ...pedido, numero: data.numero, items: data.items, total: data.total, cliente: data.cliente };
         real = !data.simulado;
+        if (real) medir('purchase', (data.items || []).filter(i => plato(i.platoId)).map(i => itemGA(plato(i.platoId), i.qty)), {
+            transaction_id: data.numero, affiliation: LISTA_GA, payment_type: pagoElegido, value: data.total,
+        });
     } catch (e) {
         console.error(e);
         $('pedido-error').textContent = e?.message && e.code !== 'functions/internal'
@@ -1470,6 +1501,7 @@ async function iniciar() {
     renderDestacados();
     renderCarta();
     actualizarCarrito();
+    medir('view_item_list', platos.slice(0, 100).map((p, i) => itemGA(p, 1, i)));
     setInterval(renderEstadoLocal, 60000);
 
     if (!auth) return;
