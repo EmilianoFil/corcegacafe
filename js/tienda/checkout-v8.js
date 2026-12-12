@@ -283,6 +283,9 @@ window.quitarCupon = function() {
 };
 
 async function initAgendaPicker(agendaConfig, pedidosMaximosDia) {
+    // La ocupación por día tarda: se pide ya, en paralelo con los productos
+    if (pedidosMaximosDia > 0 && cart.some(i => i.requiereAgenda !== false)) fetchOrderCounts().catch(() => {});
+
     // 1. Find the most restrictive agenda config across all cart products
     const meta = await computeAgendaMeta(cart, agendaConfig);
 

@@ -3,7 +3,7 @@ import { doc, getDoc, getDocs, collection, query, where } from 'https://www.gsta
 import { writeReserva, fetchReservedByOthers } from './cart-reservas.js';
 import { cart, initCart, openCart, closeCart, saveAndRefresh, updateCartUI, showToast, setMaxUnidadesPorPedido, getMaxUnidadesPorPedido } from './cart-component.js';
 import { initComboPicker } from './combo-picker.js';
-import { openDisponibilidadModal, getFechaRetiro } from './agenda-disponibilidad.js';
+import { openDisponibilidadModal, getFechaRetiro, fetchOrderCounts } from './agenda-disponibilidad.js';
 
 // --- STATE ---
 let currentProduct = null;
@@ -284,6 +284,7 @@ function renderProductDetail() {
     const dispoContainer = document.getElementById('prod-disponibilidad-container');
     if (dispoContainer) {
         if (p.requiereAgenda) {
+            fetchOrderCounts().catch(() => {});   // precarga: así el calendario abre al toque
             dispoContainer.innerHTML = `
                 <button id="btn-ver-disponibilidad-prod" style="display:inline-flex;align-items:center;gap:6px;background:none;border:1.5px dashed var(--naranja-accent,#d86634);color:var(--naranja-accent,#d86634);border-radius:12px;padding:8px 16px;font-size:0.8rem;font-weight:700;cursor:pointer;">
                     📅 Ver disponibilidad de retiro

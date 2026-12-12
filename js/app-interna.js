@@ -88,8 +88,19 @@ export function prepararBotonGoogle(boton, { obtenerUrl = () => location.href } 
         <a href="#" style="display:block;text-align:center;text-decoration:none;background:#01323f;color:#fff;
             border-radius:999px;padding:12px 16px;font-weight:700;margin-top:4px;">Abrir en ${navegador}</a>
         <small style="font-size:.76rem;opacity:.85">Si no se abre: tocá los tres puntitos (···) de arriba y elegí “Abrir en el navegador”.</small>`;
-    // El link se arma al tocar, para llevar el estado de ese momento (ej. el carrito)
-    aviso.querySelector('a').addEventListener('click', (e) => { e.currentTarget.href = hrefNavegador(obtenerUrl()); });
+    // El link se arma al tocar, para llevar el estado de ese momento (ej. el carrito).
+    // Algunas versiones de Instagram bloquean el salto a Safari: si a los 1,5 s la
+    // página sigue a la vista, no se abrió, y se destaca el camino de los tres puntitos.
+    const ayuda = aviso.querySelector('small');
+    aviso.querySelector('a').addEventListener('click', (e) => {
+        e.currentTarget.href = hrefNavegador(obtenerUrl());
+        setTimeout(() => {
+            if (document.visibilityState !== 'visible') return;
+            ayuda.style.cssText = 'display:block;font-size:.84rem;font-weight:700;line-height:1.45;color:#01323f;' +
+                'background:#ffe2b8;border-radius:10px;padding:10px 12px;';
+            ayuda.innerHTML = `↗ ${app} no dejó abrirlo solo. Tocá los <b>tres puntitos (···)</b> de arriba a la derecha y elegí <b>“Abrir en el navegador externo”</b>.`;
+        }, 1500);
+    });
     boton.before(aviso);
     return true;
 }

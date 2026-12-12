@@ -101,11 +101,25 @@ export async function computeAgendaMeta(items, agendaConfig) {
 // Cuenta unidades ya pedidas por día (solo productos con agenda) para colorear el calendario.
 // Se calcula en el servidor (función ocupacionAgenda): las reglas de Firestore
 // no dejan que el navegador de un cliente lea las órdenes de otros.
-export async function fetchOrderCounts() {
-    const res = await fetch('https://us-central1-corcega-loyalty-club.cloudfunctions.net/ocupacionAgenda');
-    if (!res.ok) throw new Error(`ocupacionAgenda respondió ${res.status}`);
-    const data = await res.json();
-    return { orderCountByDate: data.orderCountByDate || {}, agendaIds: new Set(data.agendaIds || []) };
+// La primera consulta puede tardar varios segundos (el servidor arranca en frío),
+// así que se pide una sola vez por minuto, se puede precargar antes de abrir el
+// calendario y, si no contesta en 10 s, se sigue sin el coloreo de ocupación.
+let _ocupacion = null;   // { promesa, cuando }
+export function fetchOrderCounts() {
+    if (_ocupacion && Date.now() - _ocupacion.cuando < 60000) return _ocupacion.promesa;
+    const ctrl = new AbortController();
+    const corte = setTimeout(() => ctrl.abort(), 10000);
+    const promesa = fetch('https://us-central1-corcega-loyalty-club.cloudfunctions.net/ocupacionAgenda', { signal: ctrl.signal })
+        .then(res => {
+            if (!res.ok) throw new Error(`ocupacionAgenda respondió ${res.status}`);
+            return res.json();
+        })
+        .then(data => ({ orderCountByDate: data.orderCountByDate || {}, agendaIds: new Set(data.agendaIds || []) }))
+        .finally(() => clearTimeout(corte));
+    // Si falla, la próxima vez se vuelve a pedir
+    promesa.catch(() => { if (_ocupacion?.promesa === promesa) _ocupacion = null; });
+    _ocupacion = { promesa, cuando: Date.now() };
+    return promesa;
 }
 
 // ¿Se puede elegir esta fecha con las reglas actuales? (para revalidar una fecha guardada)
@@ -278,6 +292,7 @@ function updateModalSeleccion(fmt) {
 export async function openDisponibilidadModal({ items = [] } = {}) {
     const modal = ensureModalDom();
     modal.style.display = 'flex';
+    fetchOrderCounts().catch(() => {});   // en paralelo con la config y los productos
 
     const loader = document.getElementById('dispo-modal-loader');
     const body = document.getElementById('dispo-modal-body');

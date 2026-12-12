@@ -142,7 +142,22 @@ async function handleRegister() {
 
     } catch (err) {
         console.error(err);
-        alert("Error al registrar: " + err.message);
+        if (err.code === 'auth/email-already-in-use') {
+            // Ya tiene cuenta: lo llevamos a iniciar sesión con el mail cargado
+            alert("Ya tenés una cuenta con ese email. Iniciá sesión con tu clave (o con Google, si te registraste así). Si no te acordás la clave, tocá \"¿Olvidaste tu contraseña?\".");
+            const loginEmail = document.getElementById('login-email');
+            if (loginEmail) loginEmail.value = email;
+            if (typeof window.toggleAuth === 'function') window.toggleAuth('login');
+            document.getElementById('login-pass')?.focus();
+            return;
+        }
+        const mensajes = {
+            'auth/invalid-email': "Ese email no parece válido. Revisá que esté bien escrito.",
+            'auth/weak-password': "La clave es muy débil: usá al menos 6 caracteres.",
+            'auth/network-request-failed': "No hay conexión. Revisá tu internet y probá de nuevo.",
+            'auth/too-many-requests': "Hubo demasiados intentos. Esperá unos minutos y probá de nuevo."
+        };
+        alert(mensajes[err.code] || "No pudimos crear tu cuenta. Probá de nuevo en un ratito o escribinos por WhatsApp.");
     }
 }
 
@@ -186,7 +201,10 @@ async function handleResetPassword() {
 async function showProfile(user) {
     authView.style.display = 'none';
     profileView.style.display = 'block';
-    
+
+    // Los pedidos se piden ya, en paralelo con los datos de la cuenta
+    fetchOrders(user.uid, user.email);
+
     // Traer datos extras de Firestore
     const snap = await getDoc(doc(db, "usuarios_tienda", user.uid));
     let nombreActual = snap.exists() ? snap.data().nombre : (user.displayName || "");
@@ -249,7 +267,6 @@ async function showProfile(user) {
     if (document.getElementById('user-nac-dia')) document.getElementById('user-nac-dia').value = diaRec;
     if (document.getElementById('user-nac-mes')) document.getElementById('user-nac-mes').value = mesRec;
 
-    fetchOrders(user.uid, user.email);
     loadAddresses(user.uid);
 
     // Hash routing: tienda-cuenta.html#datos → abre ese tab
@@ -445,39 +462,57 @@ if (btnLinkDni) {
     };
 }
 
+// Si los pedidos no llegan (pasa con mala señal o dentro de Instagram), en vez
+// de quedarse cargando para siempre se ofrece reintentar sin recargar la página.
+const LIMITE_PEDIDOS_MS = 15000;
+let intentoPedidos = 0;
+
+function errorPedidos(uid, email, texto) {
+    ordersList.innerHTML = `
+        <div class="order-card" style="text-align:center;">
+            <p style="font-size:13px; margin:0 0 12px;">${texto}</p>
+            <button type="button" class="btn-reintentar-pedidos" style="background:var(--naranja-accent); border:none; color:white; padding:8px 18px; border-radius:50px; font-size:11px; font-weight:800; cursor:pointer;">REINTENTAR</button>
+        </div>`;
+    ordersList.querySelector('.btn-reintentar-pedidos').onclick = () => fetchOrders(uid, email);
+}
+
 async function fetchOrders(uid, email) {
+    const intento = ++intentoPedidos;
     ordersList.innerHTML = LoaderManager.getHTML("Cargando tus pedidos...");
 
-    try {
-        let orders = [];
+    const demora = setTimeout(() => {
+        if (intento === intentoPedidos) errorPedidos(uid, email, "Tus pedidos están tardando más de lo normal.");
+    }, LIMITE_PEDIDOS_MS);
 
+    try {
         // 1. Pedidos hechos con esta cuenta. Ya no se busca por DNI: el DNI lo
         // carga el propio usuario y las reglas no dejan ver pedidos ajenos.
-        if (uid) {
-            const qUid = query(
-                collection(db, "ordenes"),
-                where("cliente.uid", "==", uid)
-            );
-            const snapUid = await getDocs(qUid);
-            snapUid.forEach(doc => orders.push({ id: doc.id, ...doc.data() }));
-        }
+        // 2. Pedidos hechos con su email (ej. como invitado).
+        // Las dos consultas van juntas; si una falla, se muestra lo de la otra.
+        const consultas = [];
+        if (uid) consultas.push(getDocs(query(collection(db, "ordenes"), where("cliente.uid", "==", uid))));
+        if (email) consultas.push(getDocs(query(
+            collection(db, "ordenes"),
+            where("cliente.email", "==", email),
+            orderBy("timestamp", "desc")
+        )));
+        const resultados = await Promise.allSettled(consultas);
+        clearTimeout(demora);
+        if (intento !== intentoPedidos) return;   // ya hay un intento más nuevo
 
-        // 2. Buscar por Email (Seguro)
-        if (email) {
-            const qEmail = query(
-                collection(db, "ordenes"),
-                where("cliente.email", "==", email),
-                orderBy("timestamp", "desc")
-            );
-            const snapEmail = await getDocs(qEmail);
-            snapEmail.forEach(doc => {
-                // Evitar duplicados si ya lo encontramos por la cuenta
-                if (!orders.find(o => o.id === doc.id)) {
-                    orders.push({ id: doc.id, ...doc.data() });
-                }
+        const fallidas = resultados.filter(r => r.status === 'rejected');
+        fallidas.forEach(r => console.error("Error al cargar pedidos:", r.reason));
+        const orders = [];
+        resultados.forEach(r => {
+            if (r.status !== 'fulfilled') return;
+            r.value.forEach(doc => {
+                // Evitar duplicados (un pedido puede aparecer en las dos consultas)
+                if (!orders.find(o => o.id === doc.id)) orders.push({ id: doc.id, ...doc.data() });
             });
-        }
+        });
 
+        // Si alguna consulta falló y no hay nada para mostrar, no decimos "no tenés pedidos"
+        if (orders.length === 0 && fallidas.length) throw fallidas[0].reason;
         if (orders.length === 0) {
             ordersList.innerHTML = '<div class="order-card" style="text-align:center; opacity:0.6;">Aún no tenés pedidos registrados.</div>';
             return;
@@ -544,8 +579,9 @@ async function fetchOrders(uid, email) {
         }).join('');
 
     } catch (err) {
+        clearTimeout(demora);
         console.error(err);
-        ordersList.innerHTML = '<p style="color:red; font-size:12px;">Error al cargar pedidos.</p>';
+        if (intento === intentoPedidos) errorPedidos(uid, email, "No pudimos cargar tus pedidos.");
     }
 }
 
