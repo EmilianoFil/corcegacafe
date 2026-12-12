@@ -1,4 +1,4 @@
-import { urlConCarritoTienda, prepararBotonGoogle } from '../app-interna.js?v=2';
+import { urlConCarritoTienda, prepararBotonGoogle } from '../app-interna.js?v=3';
 import { db, auth } from '../firebase-config.js';
 console.log("=== CHECKOUT V4 ACTIVE (NO ALERT) ===");
 import { onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';

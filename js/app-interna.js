@@ -1,7 +1,8 @@
 // Navegadores internos de apps (Instagram, Facebook, TikTok, LINE).
-// Google bloquea el inicio de sesión dentro de esos navegadores, así que en
-// lugar del botón "Entrar con Google" mostramos un aviso con un botón para
-// abrir la misma página en Safari/Chrome. El login con email sí funciona ahí.
+// Ahí Google deja entrar (probado dic 2026), pero no comparte la sesión de
+// Safari/Chrome: pide mail y clave desde cero. Por eso, junto al botón
+// "Entrar con Google", mostramos un aviso con un botón para abrir la misma
+// página en el navegador, donde la cuenta ya está y se entra con un toque.
 //
 // Lo usan: carta (js/carta/carta-social.js), tienda (tienda-auth.js,
 // checkout-v8.js, header-component.js) y retirar-v2.html.
@@ -66,15 +67,12 @@ export function urlConCarritoTienda() {
 
 // ─── Aviso en lugar del botón de Google ─────────────────────────────────────
 /**
- * Si la página está dentro de una app, oculta `boton` (el de Google) y pone el
- * aviso antes. `obtenerUrl` arma la dirección a abrir en el momento del toque.
+ * Si la página está dentro de una app, pone el aviso antes de `boton` (el de Google). `obtenerUrl` arma la dirección a abrir en el momento del toque.
  * Devuelve true si mostró el aviso.
  */
 export function prepararBotonGoogle(boton, { obtenerUrl = () => location.href } = {}) {
     const app = appInterna();
     if (!app || !boton) return false;
-    // A prueba (dic 2026): el botón de Google queda visible también dentro de las apps,
-    // para ver si Google deja entrar. Para volver a ocultarlo: boton.style.display = 'none';
     if (boton.previousElementSibling?.classList.contains('aviso-app-interna')) return true;
 
     const aviso = document.createElement('div');
@@ -85,7 +83,7 @@ export function prepararBotonGoogle(boton, { obtenerUrl = () => location.href } 
     const navegador = esIOS() ? 'Safari' : 'Chrome';
     aviso.innerHTML = `
         <b style="font-size:.9rem">Estás navegando dentro de ${app}</b>
-        <span>Puede que Google no te deje entrar con tu cuenta desde acá. Si pasa, abrí la página en ${navegador} o entrá con tu email.</span>
+        <span>Podés entrar con Google igual, pero acá te va a pedir tu mail y clave. En ${navegador} ya tenés tu cuenta y entrás con un toque.</span>
         <a href="#" style="display:block;text-align:center;text-decoration:none;background:#01323f;color:#fff;
             border-radius:999px;padding:12px 16px;font-weight:700;margin-top:4px;">Abrir en ${navegador}</a>
         <small style="font-size:.76rem;opacity:.85">Si no se abre: tocá los tres puntitos (···) de arriba y elegí “Abrir en el navegador”.</small>`;
