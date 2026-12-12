@@ -99,23 +99,40 @@ export async function computeAgendaMeta(items, agendaConfig) {
 }
 
 // Cuenta unidades ya pedidas por día (solo productos con agenda) para colorear el calendario.
-// Se calcula en el servidor (función ocupacionAgenda): las reglas de Firestore
-// no dejan que el navegador de un cliente lea las órdenes de otros.
-// La primera consulta puede tardar varios segundos (el servidor arranca en frío),
-// así que se pide una sola vez por minuto, se puede precargar antes de abrir el
-// calendario y, si no contesta en 10 s, se sigue sin el coloreo de ocupación.
+// Las reglas no dejan que el navegador lea órdenes ajenas: el servidor mantiene el
+// resumen (sin datos personales) en configuracion/ocupacionAgenda y se lee directo.
+// Si ese documento no está, se pide a la función ocupacionAgenda (puede tardar
+// unos segundos si arranca en frío). Se pide una vez por minuto, se puede precargar
+// antes de abrir el calendario y, si no llega a tiempo, se sigue sin el coloreo.
+const URL_OCUPACION = 'https://us-central1-corcega-loyalty-club.cloudfunctions.net/ocupacionAgenda';
+const conLimite = (promesa, ms) => Promise.race([
+    promesa,
+    new Promise((_, rechazar) => setTimeout(() => rechazar(new Error('tiempo agotado')), ms))
+]);
+
+async function leerOcupacion() {
+    try {
+        const snap = await conLimite(getDoc(doc(db, 'configuracion', 'ocupacionAgenda')), 6000);
+        if (snap.exists()) return snap.data();
+    } catch (err) {
+        console.warn('No se pudo leer el resumen de ocupación:', err);
+    }
+    const ctrl = new AbortController();
+    const corte = setTimeout(() => ctrl.abort(), 10000);
+    try {
+        const res = await fetch(URL_OCUPACION, { signal: ctrl.signal });
+        if (!res.ok) throw new Error(`ocupacionAgenda respondió ${res.status}`);
+        return await res.json();
+    } finally {
+        clearTimeout(corte);
+    }
+}
+
 let _ocupacion = null;   // { promesa, cuando }
 export function fetchOrderCounts() {
     if (_ocupacion && Date.now() - _ocupacion.cuando < 60000) return _ocupacion.promesa;
-    const ctrl = new AbortController();
-    const corte = setTimeout(() => ctrl.abort(), 10000);
-    const promesa = fetch('https://us-central1-corcega-loyalty-club.cloudfunctions.net/ocupacionAgenda', { signal: ctrl.signal })
-        .then(res => {
-            if (!res.ok) throw new Error(`ocupacionAgenda respondió ${res.status}`);
-            return res.json();
-        })
-        .then(data => ({ orderCountByDate: data.orderCountByDate || {}, agendaIds: new Set(data.agendaIds || []) }))
-        .finally(() => clearTimeout(corte));
+    const promesa = leerOcupacion()
+        .then(data => ({ orderCountByDate: data.orderCountByDate || {}, agendaIds: new Set(data.agendaIds || []) }));
     // Si falla, la próxima vez se vuelve a pedir
     promesa.catch(() => { if (_ocupacion?.promesa === promesa) _ocupacion = null; });
     _ocupacion = { promesa, cuando: Date.now() };

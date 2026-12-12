@@ -1925,45 +1925,81 @@ exports.getPublicOrder = onRequest(async (req, res) => {
 /**
  * Ocupación de la agenda: unidades ya pedidas por día (solo productos con
  * agenda), para colorear el calendario de la tienda y el checkout.
- * Antes el navegador del cliente leía TODAS las órdenes para calcular esto;
- * ahora las reglas de Firestore no lo permiten y se calcula acá, sin datos
- * personales. Solo devuelve fechas desde ayer en adelante.
+ * Las reglas de Firestore no dejan que el cliente lea órdenes ajenas, así que
+ * se calcula acá, sin datos personales, y se guarda en el documento público
+ * configuracion/ocupacionAgenda. Ese documento se actualiza solo cada vez que
+ * cambia una orden (o un producto pasa a tener o no agenda), y la tienda lo lee
+ * directo: no espera a que arranque ninguna función.
+ * Solo se miran las órdenes con fechaISO desde hace 2 días (fechaISO existe en
+ * todas las órdenes con fecha desde abril 2026).
  */
+async function calcularOcupacionAgenda() {
+  const db = admin.firestore();
+  const desde = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+  const [agendaSnap, ordersSnap] = await Promise.all([
+    db.collection("productos").where("requiereAgenda", "==", true).get(),
+    db.collection("ordenes").where("fechaISO", ">=", desde).get(),
+  ]);
+  const agendaIds = new Set(agendaSnap.docs.map((d) => d.id));
+  const orderCountByDate = {};
+  ordersSnap.docs.forEach((d) => {
+    const data = d.data();
+    if (data.estado === "cancelado") return;
+    const totalItems = (data.items || [])
+      .filter((it) => agendaIds.has(it.id))
+      .reduce((s, it) => s + (it.qty || 1), 0);
+    if (totalItems > 0) orderCountByDate[data.fechaISO] = (orderCountByDate[data.fechaISO] || 0) + totalItems;
+  });
+  const resultado = { orderCountByDate, agendaIds: [...agendaIds] };
+  await db.collection("configuracion").doc("ocupacionAgenda").set({
+    ...resultado,
+    actualizado: admin.firestore.FieldValue.serverTimestamp(),
+  });
+  return resultado;
+}
+
+// Respaldo por HTTP (la tienda lo usa solo si el documento no existe); de paso lo refresca
 exports.ocupacionAgenda = onRequest(async (req, res) => {
   corsHandler(req, res, async () => {
     try {
-      const db = admin.firestore();
-      const agendaSnap = await db.collection("productos").where("requiereAgenda", "==", true).get();
-      const agendaIds = new Set(agendaSnap.docs.map((d) => d.id));
-
-      const ayer = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
-      const parseHorario = (h) => {
-        const m = String(h || "").match(/(\d{1,2})\/(\d{2})\/(\d{4})/);
-        return m ? `${m[3]}-${m[2]}-${m[1].padStart(2, "0")}` : null;
-      };
-
-      const orderCountByDate = {};
-      if (agendaIds.size > 0) {
-        const ordersSnap = await db.collection("ordenes").get();
-        ordersSnap.docs.forEach((d) => {
-          const data = d.data();
-          if (data.estado === "cancelado") return;
-          const iso = data.fechaISO || parseHorario(data.horario);
-          if (!iso || iso < ayer) return;
-          const totalItems = (data.items || [])
-            .filter((it) => agendaIds.has(it.id))
-            .reduce((s, it) => s + (it.qty || 1), 0);
-          if (totalItems > 0) orderCountByDate[iso] = (orderCountByDate[iso] || 0) + totalItems;
-        });
-      }
-
+      const resultado = await calcularOcupacionAgenda();
       res.set("Cache-Control", "public, max-age=60");
-      res.status(200).send({ orderCountByDate, agendaIds: [...agendaIds] });
+      res.status(200).send(resultado);
     } catch (error) {
       console.error("ocupacionAgenda:", error);
       res.status(500).send({ error: "Error interno" });
     }
   });
+});
+
+// Recalcula cuando una orden cambia algo que afecta la ocupación (no, por ejemplo, al marcarla impresa)
+exports.ocupacionAgendaPorOrden = onDocumentWritten("ordenes/{orderId}", async (event) => {
+  const antes = event.data?.before?.exists ? event.data.before.data() : null;
+  const despues = event.data?.after?.exists ? event.data.after.data() : null;
+  const conFecha = (o) => !!(o && o.fechaISO);
+  if (!conFecha(antes) && !conFecha(despues)) return;
+  if (antes && despues) {
+    const clave = (o) => JSON.stringify([o.estado === "cancelado", o.fechaISO,
+      (o.items || []).map((it) => [it.id, it.qty || 1])]);
+    if (clave(antes) === clave(despues)) return;
+  }
+  try {
+    await calcularOcupacionAgenda();
+  } catch (error) {
+    logger.error("ocupacionAgendaPorOrden:", error);
+  }
+});
+
+// Recalcula cuando un producto pasa a tener (o deja de tener) agenda
+exports.ocupacionAgendaPorProducto = onDocumentWritten("productos/{productoId}", async (event) => {
+  const antes = event.data?.before?.exists ? !!event.data.before.data().requiereAgenda : false;
+  const despues = event.data?.after?.exists ? !!event.data.after.data().requiereAgenda : false;
+  if (antes === despues) return;
+  try {
+    await calcularOcupacionAgenda();
+  } catch (error) {
+    logger.error("ocupacionAgendaPorProducto:", error);
+  }
 });
 
 exports.enviarMailRecupero = onRequest(
