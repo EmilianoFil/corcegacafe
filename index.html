@@ -194,6 +194,7 @@
     }
     .estado[hidden] { display: none; }
     .estado::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #9aa7ab; flex: none; }
+    #estado:not(.abierto)::before { background: #ff5c5c; box-shadow: 0 0 6px rgba(255, 92, 92, .55); }   /* cerrado: rojito quieto */
     .estado.abierto::before { background: #3ddc84; box-shadow: 0 0 0 0 rgba(61, 220, 132, .6); animation: latido-verde 2s infinite; }
     .estado:empty { visibility: hidden; }
     a.estado:active { background: rgba(255, 255, 255, .2); }
