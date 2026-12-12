@@ -73,7 +73,8 @@ export function urlConCarritoTienda() {
 export function prepararBotonGoogle(boton, { obtenerUrl = () => location.href } = {}) {
     const app = appInterna();
     if (!app || !boton) return false;
-    boton.style.display = 'none';
+    // A prueba (dic 2026): el botón de Google queda visible también dentro de las apps,
+    // para ver si Google deja entrar. Para volver a ocultarlo: boton.style.display = 'none';
     if (boton.previousElementSibling?.classList.contains('aviso-app-interna')) return true;
 
     const aviso = document.createElement('div');
@@ -84,7 +85,7 @@ export function prepararBotonGoogle(boton, { obtenerUrl = () => location.href } 
     const navegador = esIOS() ? 'Safari' : 'Chrome';
     aviso.innerHTML = `
         <b style="font-size:.9rem">Estás navegando dentro de ${app}</b>
-        <span>Google no deja entrar con tu cuenta desde acá. Abrí la página en ${navegador} o entrá con tu email.</span>
+        <span>Puede que Google no te deje entrar con tu cuenta desde acá. Si pasa, abrí la página en ${navegador} o entrá con tu email.</span>
         <a href="#" style="display:block;text-align:center;text-decoration:none;background:#01323f;color:#fff;
             border-radius:999px;padding:12px 16px;font-weight:700;margin-top:4px;">Abrir en ${navegador}</a>
         <small style="font-size:.76rem;opacity:.85">Si no se abre: tocá los tres puntitos (···) de arriba y elegí “Abrir en el navegador”.</small>`;

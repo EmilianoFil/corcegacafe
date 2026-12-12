@@ -564,7 +564,7 @@
                 <!-- Dentro de Instagram/Facebook/TikTok Google no deja iniciar sesión -->
                 <div class="app-interna" id="app-interna" hidden>
                     <b>Estás navegando dentro de <span id="app-nombre">Instagram</span></b>
-                    <span>Google no deja entrar con tu cuenta desde acá. Abrí la página en tu navegador (tu pedido se pasa solo) o entrá con tu email abajo.</span>
+                    <span>Puede que Google no te deje entrar con tu cuenta desde acá. Si pasa, abrí la página en tu navegador (tu pedido se pasa solo) o entrá con tu email abajo.</span>
                     <a class="btn-negro full" id="btn-abrir-afuera" href="#">Abrir en el navegador</a>
                     <small id="app-ayuda">Si no se abre: tocá los tres puntitos (···) de arriba y elegí “Abrir en el navegador”.</small>
                 </div>
@@ -858,7 +858,7 @@ function urlConPedido() {
 function prepararAppInterna() {
     const app = appInterna();
     $('app-interna').hidden = !app;
-    $('btn-google').hidden = !!app;
+    // A prueba (dic 2026): Google visible también dentro de las apps. Para ocultarlo: $('btn-google').hidden = !!app;
     if (!app) return;
     $('app-nombre').textContent = app;
     $('btn-abrir-afuera').textContent = esIOS() ? 'Abrir en Safari' : 'Abrir en Chrome';
