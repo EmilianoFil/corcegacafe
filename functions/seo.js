@@ -110,6 +110,22 @@ exports.paginaProducto = onRequest(OPCIONES, async (req, res) => {
       priceCurrency: "ARS",
       availability: hayStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       seller: { "@type": "CafeOrCoffeeShop", name: "Córcega Café", url: BASE },
+      // Sin envíos por ahora: se compra online y se retira en el local
+      shippingDetails: {
+        "@type": "OfferShippingDetails",
+        doesNotShip: true,
+        shippingDestination: { "@type": "DefinedRegion", addressCountry: "AR" },
+      },
+      // Botón de arrepentimiento (Art. 34, Ley 24.240): 10 días corridos, gastos a cargo del vendedor
+      hasMerchantReturnPolicy: {
+        "@type": "MerchantReturnPolicy",
+        applicableCountry: "AR",
+        returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+        merchantReturnDays: 10,
+        returnMethod: "https://schema.org/ReturnInStore",
+        returnFees: "https://schema.org/FreeReturn",
+        merchantReturnLink: `${BASE}/arrepentimiento`,
+      },
     };
   }
 
