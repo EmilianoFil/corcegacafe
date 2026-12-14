@@ -34,6 +34,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
     <link rel="stylesheet" href="css/admin-retiro.css?v=5">
     <link rel="stylesheet" href="css/admin-inicio.css?v=7">
+    <link rel="stylesheet" href="css/admin-ordenes.css?v=1">
 
     <style>
         :root {
@@ -2069,46 +2070,40 @@
         </section>
 
         <section id="tienda-ordenes" class="section-content">
-            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 25px; border-bottom: 1px solid var(--border); padding-bottom: 15px;">
-                <div style="display:flex; align-items:center; gap:15px;">
-                    <h3 style="margin:0; font-size: 1.5rem;">Órdenes de Tienda 📦</h3>
-                    <button class="btn-primary" onclick="window.tiendaAdmin.mostrarCalendarioPedidos()" style="margin:0; width: auto; padding: 8px 15px; font-size: 0.8rem; height: auto; background: var(--secondary);">📅 Vista Calendario</button>
-                    
-                    <div style="display:flex; align-items:center; gap:8px; margin-left: 10px;">
-                        <span style="font-size: 0.7rem; font-weight: 700; color: #999; text-transform: uppercase;">Filtrar:</span>
-                        <select id="filtro-estado-orden" onchange="window.tiendaAdmin.filtrarOrdenes(this.value)" style="padding: 6px 12px; border-radius: 8px; border: 1px solid #ddd; font-size: 0.75rem; font-weight: 600; cursor: pointer; background: white;">
-                            <option value="todos">Todos los estados</option>
-                            <option value="pendiente_pago">Pendiente Pago</option>
-                            <option value="pagado">Pagado</option>
-                            <option value="en_preparacion">En Preparación</option>
-                            <option value="listo">Listo / Para Retirar</option>
-                            <option value="en_camino">En Camino</option>
-                            <option value="entregado">Entregado</option>
-                            <option value="cancelado">Cancelado</option>
-                        </select>
-                    </div>
+            <div class="ord-head">
+                <div>
+                    <h3>Órdenes de la tienda</h3>
+                    <p class="ord-sub" id="ord-resumen">Cargando pedidos…</p>
                 </div>
-                <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 500;">HISTORIAL DE VENTAS</span>
+                <div class="ord-head-acc">
+                    <input type="search" id="ord-buscar" class="ord-buscar" placeholder="Buscar pedido o cliente" aria-label="Buscar pedidos" oninput="window.tiendaAdmin.buscarOrdenes(this.value)">
+                    <button type="button" class="ord-btn" onclick="window.tiendaAdmin.mostrarCalendarioPedidos()" aria-label="Ver calendario de pedidos">📅<span class="ord-btn-txt"> Calendario</span></button>
+                </div>
             </div>
-            
-            <div id="table-ordenes-wrapper">
-                <div class="card" style="padding: 10px; border: 1px solid var(--border); background: white;">
-                    <table id="tablaOrdenesDash" class="display" style="width:100%; font-size: 0.85rem;">
-                        <thead style="background: #fdfcf7;">
-                            <tr>
-                                <th style="text-align: left; padding: 12px 15px; border-bottom: 1px solid #eee;">ID Orden</th>
-                                <th style="text-align: left; padding: 12px 15px; border-bottom: 1px solid #eee;">Fecha Compra</th>
-                                <th style="text-align: left; padding: 12px 15px; border-bottom: 1px solid #eee;">Cliente</th>
-                                <th style="text-align: left; padding: 12px 15px; border-bottom: 1px solid #eee;">Día Entrega</th>
-                                <th style="text-align: left; padding: 12px 15px; border-bottom: 1px solid #eee;">Total</th>
-                                <th style="text-align: left; padding: 12px 15px; border-bottom: 1px solid #eee;">Estado</th>
-                                <th style="text-align: center; padding: 12px 15px; border-bottom: 1px solid #eee;">ClarusHub</th>
-                                <th style="text-align: right; padding: 12px 15px; border-bottom: 1px solid #eee;">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
+
+            <div class="ord-filtros" id="ord-filtros" aria-label="Filtrar por estado"></div>
+
+            <div id="table-ordenes-wrapper" class="ord-card">
+                <table id="tablaOrdenesDash" class="ord-tabla">
+                    <thead>
+                        <tr>
+                            <th>Pedido</th>
+                            <th>Cliente</th>
+                            <th>Entrega</th>
+                            <th>Pago</th>
+                            <th class="num">Total</th>
+                            <th>Estado</th>
+                            <th>ClarusHub</th>
+                            <th class="ord-fin"><span class="sr-only">Acciones</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="ord-skel"><td colspan="8"><span style="width:60%"></span></td></tr>
+                        <tr class="ord-skel"><td colspan="8"><span style="width:45%"></span></td></tr>
+                        <tr class="ord-skel"><td colspan="8"><span style="width:55%"></span></td></tr>
+                    </tbody>
+                </table>
+                <div id="ord-vacio" class="ord-vacio" hidden></div>
             </div>
         </section>
 
@@ -3563,7 +3558,7 @@
         import {
             ref, uploadBytes, getDownloadURL
         } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
-        import * as tiendaAdmin from './js/tienda/admin-tienda.js?v=32';
+        import * as tiendaAdmin from './js/tienda/admin-tienda.js?v=33';
         window.tiendaAdmin = tiendaAdmin;
         import * as cartaAdmin from './js/carta/admin-carta.js?v=12';
         window.cartaAdmin = cartaAdmin;

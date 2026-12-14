@@ -944,84 +944,193 @@ export async function eliminarCategoria(id, nombre) {
 // ORDERS LOGIC (Existing)
 // ============================================
 
-// Listener activo de órdenes — se cancela al cambiar filtro o salir
+// Listener activo de órdenes — se cancela al salir de la sección
 let _unsubOrdenes = null;
+let _ordenesCache = null;      // últimas 150 órdenes del snapshot
+let _filtroOrdenes = 'todos';
+let _busquedaOrdenes = '';
 
-export function loadOrdenesTable(filtro = 'todos') {
-    // Cancelar listener anterior si existe
-    if (_unsubOrdenes) { _unsubOrdenes(); _unsubOrdenes = null; }
+const ORD_ESTADOS = [
+    ['pendiente_pago', 'Pendiente pago'],
+    ['pagado', 'Pagado'],
+    ['en_preparacion', 'En preparación'],
+    ['listo', 'Listo / para retirar'],
+    ['en_camino', 'En camino'],
+    ['entregado', 'Entregado'],
+    ['cancelado', 'Cancelado'],
+];
+const ORD_FILTROS = [
+    ['todos', 'Todos'],
+    ['pendiente_pago', 'Pendiente pago'],
+    ['pagado', 'Pagado'],
+    ['en_preparacion', 'En preparación'],
+    ['listo', 'Listo'],
+    ['en_camino', 'En camino'],
+    ['entregado', 'Entregado'],
+    ['cancelado', 'Cancelado'],
+    ['pendiente_devolucion', 'Devolución'],
+];
+
+const _esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const _pesos = (n) => '$' + Number(n || 0).toLocaleString('es-AR');
+
+// Medio de pago legible. Las órdenes viejas sin metodoPago fueron por Mercado Pago (igual que en functions).
+const MP_TIPOS = {
+    credit_card: 'Tarjeta de crédito',
+    debit_card: 'Tarjeta de débito',
+    prepaid_card: 'Tarjeta prepaga',
+    account_money: 'Dinero en cuenta',
+    digital_currency: 'Cuotas sin tarjeta',
+    ticket: 'Efectivo (Rapipago/Pago Fácil)',
+    bank_transfer: 'Transferencia',
+    atm: 'Cajero',
+};
+function _medioPago(o) {
+    const m = o.metodoPago || 'mercadopago';
+    if (m === 'transferencia') return { cls: 'transferencia', ico: '🏦', nom: 'Transferencia', det: o.estado === 'pendiente_pago' ? 'A confirmar' : '' };
+    if (m === 'efectivo') return { cls: 'efectivo', ico: '💵', nom: 'Efectivo', det: 'En el local' };
+    const tipo = o.pago_detalles?.tipo;
+    return { cls: 'mp', ico: '💳', nom: 'Mercado Pago', det: tipo ? (MP_TIPOS[tipo] || tipo.replace(/_/g, ' ')) : (o.estado === 'pendiente_pago' ? 'Sin pagar' : '') };
+}
+
+// "Jueves 24/12/2026" → etiqueta Hoy / Mañana si corresponde
+function _etiquetaDia(horario) {
+    const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(horario || '');
+    if (!m) return '';
+    const d = new Date(+m[3], +m[2] - 1, +m[1]);
+    const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    const dif = Math.round((d - hoy) / 86400000);
+    if (dif === 0) return '<span class="ord-tag ord-tag-hoy">HOY</span>';
+    if (dif === 1) return '<span class="ord-tag ord-tag-man">MAÑANA</span>';
+    return '';
+}
+
+function _filaOrden(o) {
+    const fecha = o.timestamp?.toDate ? o.timestamp.toDate() : (o.fecha?.toDate ? o.fecha.toDate() : null);
+    const fechaTxt = fecha
+        ? fecha.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }).replace('.', '') + ' · ' + fecha.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })
+        : '—';
+    const num = o.orderNumber || o.id.substring(0, 8).toUpperCase();
+    const pago = _medioPago(o);
+    const entrega = o.metodoEntrega === 'delivery' ? '🛵 Envío' : '🏠 Retiro';
+    const estado = o.estado || 'pendiente_pago';
+    const apagada = estado === 'cancelado' || estado === 'entregado' || estado === 'finalizado';
+    const rowCls = [
+        apagada ? 'ord-apagada' : '',
+        estado === 'cancelado' ? 'ord-cancelada' : '',
+        estado === 'pendiente_pago' || estado === 'transferencia' || estado === 'pendiente_devolucion' ? 'ord-atencion' : '',
+        estado === 'pagado' || estado === 'en_preparacion' ? 'ord-preparar' : '',
+    ].join(' ').trim();
+
+    let estadoHtml;
+    if (estado === 'pendiente_devolucion') {
+        estadoHtml = '<span class="ord-pill est-pendiente_devolucion">Devolución pendiente</span>';
+    } else if (estado === 'cancelado') {
+        estadoHtml = '<span class="ord-pill est-cancelado">Cancelado</span>';
+    } else {
+        const conocido = ORD_ESTADOS.some(([v]) => v === estado);
+        estadoHtml = `<select class="ord-estado est-${_esc(estado)}" aria-label="Estado del pedido #${_esc(num)}" onchange="window.tiendaAdmin.cambiarEstadoOrden('${o.id}', this.value)">
+            ${conocido ? '' : `<option value="${_esc(estado)}" selected>${_esc(estado.replace(/_/g, ' '))}</option>`}
+            ${ORD_ESTADOS.map(([v, l]) => `<option value="${v}" ${v === estado ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>`;
+    }
+
+    return `
+        <tr class="${rowCls}">
+            <td class="c-num"><div class="ord-num">#${_esc(num)}</div><div class="ord-meta">${fechaTxt}</div></td>
+            <td class="c-cli"><div class="ord-cliente" title="${_esc(o.cliente?.nombre)}">${_esc(o.cliente?.nombre || 'Sin nombre')}</div>${o.cliente?.email ? `<div class="ord-meta">${_esc(o.cliente.email)}</div>` : ''}</td>
+            <td class="c-ent"><div class="ord-entrega">
+                <span class="ord-dia">${o.horario ? _esc(o.horario) : '<span class="ord-sin">Sin día</span>'}</span>
+                <span class="ord-meta">${entrega} ${_etiquetaDia(o.horario)}</span>
+            </div></td>
+            <td class="c-pago"><span class="ord-pago ord-p-${pago.cls}">
+                <span class="ord-pago-ico" aria-hidden="true">${pago.ico}</span>
+                <span><div class="ord-pago-nom">${pago.nom}</div>${pago.det ? `<div class="ord-pago-det">${_esc(pago.det)}</div>` : ''}</span>
+            </span></td>
+            <td class="c-tot num"><span class="ord-total">${_pesos(o.total)}</span>${o.cuponAplicado ? `<div class="ord-meta" title="${_esc(o.cuponAplicado.codigo || '')}">Con cupón</div>` : ''}</td>
+            <td class="c-est">${estadoHtml}</td>
+            <td class="c-cl">${_clarusStatusBadge(o)}</td>
+            <td class="c-ver ord-fin"><button type="button" class="ord-ver" onclick="window.tiendaAdmin.verDetalleOrden('${o.id}')">Ver</button></td>
+        </tr>`;
+}
+
+function _renderOrdenes() {
+    const tbody = document.querySelector('#tablaOrdenesDash tbody');
+    if (!tbody || !_ordenesCache) return;
+    const todas = _ordenesCache;
+
+    // Contadores por estado (sobre las 150 cargadas)
+    const cuenta = { todos: todas.length };
+    todas.forEach(o => { cuenta[o.estado] = (cuenta[o.estado] || 0) + 1; });
+
+    const filtros = document.getElementById('ord-filtros');
+    if (filtros) {
+        filtros.innerHTML = ORD_FILTROS
+            .filter(([v]) => v !== 'pendiente_devolucion' || cuenta[v] || _filtroOrdenes === v)
+            .map(([v, l]) => {
+                const n = cuenta[v] || 0;
+                return `<button type="button" aria-pressed="${v === _filtroOrdenes}" class="${n ? '' : 'ord-cero'}" onclick="window.tiendaAdmin.filtrarOrdenes('${v}')">
+                    ${v === 'todos' ? '' : `<span class="ord-dot est-${v}"></span>`}${l}<span class="ord-cnt">${n}</span></button>`;
+            }).join('');
+    }
+
+    const resumen = document.getElementById('ord-resumen');
+    if (resumen) {
+        const porCobrar = (cuenta.pendiente_pago || 0) + (cuenta.transferencia || 0);
+        const porPreparar = (cuenta.pagado || 0) + (cuenta.en_preparacion || 0);
+        const partes = [`${todas.length} pedidos recientes`];
+        if (porPreparar) partes.push(`<b>${porPreparar}</b> por preparar`);
+        if (porCobrar) partes.push(`<b>${porCobrar}</b> sin pagar`);
+        resumen.innerHTML = partes.join(' · ');
+    }
+
+    let lista = _filtroOrdenes === 'todos' ? todas : todas.filter(o => o.estado === _filtroOrdenes);
+    const q = _busquedaOrdenes.trim().toLowerCase().replace(/^#/, '');
+    if (q) {
+        lista = lista.filter(o =>
+            String(o.orderNumber || o.id).toLowerCase().includes(q) ||
+            (o.cliente?.nombre || '').toLowerCase().includes(q) ||
+            (o.cliente?.email || '').toLowerCase().includes(q) ||
+            String(o.cliente?.whatsapp || '').includes(q));
+    }
+
+    tbody.innerHTML = lista.map(_filaOrden).join('');
+
+    const vacio = document.getElementById('ord-vacio');
+    if (vacio) {
+        vacio.hidden = lista.length > 0;
+        vacio.innerHTML = q
+            ? `<b>Sin resultados</b>No hay pedidos que coincidan con “${_esc(_busquedaOrdenes)}”.`
+            : todas.length ? '<b>Nada por acá</b>No hay pedidos en este estado.' : '<b>Todavía no hay pedidos</b>Cuando entre uno, aparece acá al instante.';
+    }
+}
+
+// Sin argumento conserva el filtro actual (antes volvía a "Todos" después de cada cambio de estado)
+export function loadOrdenesTable(filtro) {
+    if (filtro) _filtroOrdenes = filtro;
+    if (_unsubOrdenes) { _renderOrdenes(); return; } // ya escuchando: solo repintar
 
     const q = query(collection(db, "ordenes"), orderBy("timestamp", "desc"), limit(150));
-
     _unsubOrdenes = onSnapshot(q, (snap) => {
-        let ordenes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-
-        // Filtrado en memoria
-        if (filtro !== 'todos') {
-            ordenes = ordenes.filter(o => o.estado === filtro);
-        }
-
-        const tbody = document.querySelector('#tablaOrdenesDash tbody');
-        if (!tbody) return;
-
-        // Guardar qué modal está abierto para no pisarlo al re-renderizar
-        const modalAbierto = !!document.getElementById('modal-detalle-orden');
-
-        tbody.innerHTML = ordenes.map(o => {
-            const date = o.timestamp?.toDate
-                ? o.timestamp.toDate().toLocaleString('es-AR', { day:'2-digit', month:'2-digit', year:'2-digit', hour:'2-digit', minute:'2-digit' })
-                : (o.fecha?.toDate ? o.fecha.toDate().toLocaleString('es-AR') : '—');
-            const rowBg = getOrderStatusBg(o.estado);
-            return `
-                <tr style="background-color: ${rowBg} !important;">
-                    <td style="padding: 15px; border-bottom: 1px solid rgba(0,0,0,0.03) !important; vertical-align: middle; background-color: ${rowBg} !important;">
-                        <span style="font-weight:800; color:var(--panel-oscuro); font-family:monospace; font-size:13px;">#${o.orderNumber || o.id.substring(0,8).toUpperCase()}</span>
-                    </td>
-                    <td style="padding: 15px; border-bottom: 1px solid rgba(0,0,0,0.03) !important; font-size:12px; color:#666; vertical-align: middle; background-color: ${rowBg} !important;">
-                        ${date}
-                    </td>
-                    <td style="padding: 15px; border-bottom: 1px solid rgba(0,0,0,0.03) !important; font-weight:600; font-size:14px; vertical-align: middle; background-color: ${rowBg} !important;">
-                        ${o.cliente.nombre}
-                    </td>
-                    <td style="padding: 15px; border-bottom: 1px solid rgba(0,0,0,0.03) !important; font-weight:700; font-size:11px; color:var(--naranja-oscuro); vertical-align: middle; background-color: ${rowBg} !important;">
-                        ${o.horario || '<span style="color:#aaa">No especificado</span>'}
-                    </td>
-                    <td style="padding: 15px; border-bottom: 1px solid rgba(0,0,0,0.03) !important; font-weight:800; color:var(--naranja-accent); font-size:14px; vertical-align: middle; background-color: ${rowBg} !important;">
-                        $${o.total.toLocaleString('es-AR')}
-                    </td>
-                    <td style="padding: 15px; border-bottom: 1px solid rgba(0,0,0,0.03) !important; vertical-align: middle; background-color: ${rowBg} !important;">
-                        ${o.estado === 'pendiente_devolucion'
-                            ? `<span style="display:inline-block; background:#fff8e1; color:#7a5000; border:1.5px solid #ffe082; border-radius:8px; padding:8px 12px; font-size:11px; font-weight:800; white-space:nowrap;">📦 DEVOLUCIÓN PENDIENTE</span>`
-                            : o.estado === 'cancelado'
-                            ? `<span style="display:inline-block; background:#fff0f0; color:#a33; border:1.5px solid #ffd7d7; border-radius:8px; padding:8px 12px; font-size:11px; font-weight:800;">↩️ CANCELADO</span>`
-                            : `<select onchange="window.tiendaAdmin.cambiarEstadoOrden('${o.id}', this.value)" class="status-select status-${o.estado}" style="padding: 8px 12px; border-radius: 8px; font-size: 11px; font-weight: 800; border: none; cursor:pointer; width: 100%; min-width: 140px;">
-                                <option value="pendiente_pago" ${o.estado === 'pendiente_pago' ? 'selected' : ''}>PENDIENTE PAGO</option>
-                                <option value="pagado" ${o.estado === 'pagado' ? 'selected' : ''}>PAGADO</option>
-                                <option value="en_preparacion" ${o.estado === 'en_preparacion' ? 'selected' : ''}>EN PREPARACIÓN</option>
-                                <option value="listo" ${o.estado === 'listo' ? 'selected' : ''}>LISTO / PARA RETIRAR</option>
-                                <option value="en_camino" ${o.estado === 'en_camino' ? 'selected' : ''}>EN CAMINO</option>
-                                <option value="entregado" ${o.estado === 'entregado' ? 'selected' : ''}>ENTREGADO</option>
-                                <option value="cancelado" ${o.estado === 'cancelado' ? 'selected' : ''}>CANCELADO</option>
-                            </select>`
-                        }
-                    </td>
-                    <td style="padding: 15px; border-bottom: 1px solid rgba(0,0,0,0.03) !important; text-align: center; vertical-align: middle; background-color: ${rowBg} !important;">
-                        ${_clarusStatusBadge(o)}
-                    </td>
-                    <td style="padding: 15px; border-bottom: 1px solid rgba(0,0,0,0.03) !important; text-align: right; vertical-align: middle; background-color: ${rowBg} !important;">
-                        <button class="btn-secondary" onclick="window.tiendaAdmin.verDetalleOrden('${o.id}')" style="padding:8px 15px; font-size:11px; font-weight:700; border-radius:8px; border:1px solid #eee; background:white; cursor:pointer; transition: all 0.2s;">🔍 DETALLES</button>
-                    </td>
-                </tr>
-            `;
-        }).join('');
-
+        _ordenesCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        _renderOrdenes();
     }, (err) => {
         console.error("Error en listener de órdenes:", err);
+        const tbody = document.querySelector('#tablaOrdenesDash tbody');
+        if (tbody) tbody.innerHTML = '';
+        const vacio = document.getElementById('ord-vacio');
+        if (vacio) { vacio.hidden = false; vacio.innerHTML = '<b>No se pudieron cargar los pedidos</b>Revisá la conexión y recargá la página.'; }
     });
 }
 
 export function filtrarOrdenes(estado) {
-    loadOrdenesTable(estado);
+    _filtroOrdenes = estado || 'todos';
+    _renderOrdenes();
+}
+
+export function buscarOrdenes(texto) {
+    _busquedaOrdenes = texto || '';
+    _renderOrdenes();
 }
 
 // Detener el listener cuando el admin navega a otra sección
@@ -2154,30 +2263,26 @@ function _clarusStatusBadge(orden) {
     // "Enviado OK" solo si ClarusHub confirmó el envío (clarusEnviadoEn). Las "synced" sin esa fecha
     // son de antes de dic 2026, cuando se marcaba Enviado aunque no llegara: se tratan como error.
     if (status === 'synced' && orden.clarusEnviadoEn) {
-        return `<span style="display:inline-flex;align-items:center;gap:4px;background:#eafff1;color:#1b7a50;border:1px solid #b2dfdb;border-radius:6px;padding:4px 8px;font-size:10px;font-weight:700;">✓ Enviado OK</span>`;
+        return `<span class="ord-cl ord-cl-ok">✓ Enviado</span>`;
     }
     if (status === 'reversed') {
-        return `<span style="display:inline-flex;align-items:center;gap:4px;background:#f5f5f5;color:#888;border:1px solid #ddd;border-radius:6px;padding:4px 8px;font-size:10px;font-weight:700;">↩ Revertido</span>`;
+        return `<span class="ord-cl ord-cl-gris">↩ Revertido</span>`;
     }
     if (status === 'pending') {
-        return `<span style="display:inline-flex;align-items:center;gap:4px;background:#fff8e1;color:#7a5000;border:1px solid #ffe082;border-radius:6px;padding:4px 8px;font-size:10px;font-weight:700;">⏳ Enviando…</span>`;
+        return `<span class="ord-cl ord-cl-warn">⏳ Enviando…</span>`;
     }
     if (!fuePagado) {
-        return `<span style="color:#ccc;font-size:11px;">—</span>`;
+        return `<span class="ord-cl ord-cl-gris" aria-label="No corresponde">—</span>`;
     }
     // failed, reversal_failed, synced sin confirmar, o sin campo (históricas que nunca se enviaron)
     const esError = status === 'failed' || status === 'reversal_failed' || status === 'synced';
-    const label = status === 'reversal_failed' ? '✗ Error al revertir' : esError ? '✗ Enviado error' : '— No enviado';
-    const color = esError ? '#c0392b' : '#666';
-    const bg    = esError ? '#ffeaea' : '#f5f5f5';
-    const border= esError ? '#f5c6cb' : '#ddd';
+    const label = status === 'reversal_failed' ? '✗ Error al revertir' : esError ? '✗ Error' : 'No enviado';
     const motivo = status === 'synced' ? 'No hay confirmación de ClarusHub: reenviala' : (orden.clarusError || '');
-    const titulo = motivo.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
     return `
-        <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
-            <span title="${titulo}" style="display:inline-flex;align-items:center;gap:4px;background:${bg};color:${color};border:1px solid ${border};border-radius:6px;padding:4px 8px;font-size:10px;font-weight:700;">${label}</span>
-            <button onclick="window.tiendaAdmin.reenviarOrdenAClarus('${orden.id}')" style="background:#d86634;color:white;border:none;border-radius:6px;padding:4px 10px;font-size:10px;font-weight:800;cursor:pointer;">↑ Reenviar</button>
-        </div>`;
+        <span class="ord-cl">
+            <span class="${esError ? 'ord-cl-err' : 'ord-cl-gris'}" title="${_esc(motivo)}">${label}</span>
+            <button type="button" class="ord-cl-reenviar" onclick="window.tiendaAdmin.reenviarOrdenAClarus('${orden.id}')">Reenviar</button>
+        </span>`;
 }
 
 export async function reenviarOrdenAClarus(orderId) {
