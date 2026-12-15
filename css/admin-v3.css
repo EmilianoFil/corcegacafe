@@ -574,3 +574,68 @@ table.dataTable.no-footer { border-bottom: none; }
 .v3-limpiar svg { width: 14px; height: 14px; }
 .v3-limpiar:hover { background: var(--primary); color: var(--lime); }
 .v3-limpiar:focus-visible { outline: none; box-shadow: var(--v3-focus); }
+
+/* ══ Flotante de pendientes (retiros + tienda) ═══════════════════════════ */
+.v3-flot {
+    position: fixed; right: 20px; bottom: 20px; z-index: 8600; width: 236px;
+    background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--v3-shadow-xl);
+    font-family: Inter, sans-serif; color: var(--text-main);
+    touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+}
+.v3-flot[hidden] { display: none; }
+.v3-flot.arrastrando { cursor: grabbing; }
+.v3-flot.arrastrando * { cursor: grabbing; }
+.v3-flot-cab { display: flex; align-items: center; gap: 2px; padding: 6px 6px 0 12px; }
+.v3-flot-asa { flex: 1; height: 20px; position: relative; }
+.v3-flot-asa::before {
+    content: ''; position: absolute; left: 50%; top: 50%; width: 36px; height: 4px; margin: -2px 0 0 13px;
+    border-radius: 999px; background: var(--v3-line-2);
+}
+.v3-flot-btn {
+    width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px;
+    background: transparent; color: var(--text-muted); cursor: pointer;
+}
+.v3-flot-btn .mx-ico { width: 17px; height: 17px; }
+.v3-flot-btn:hover { background: var(--v3-surface-2); color: var(--text-main); }
+.v3-flot-btn[aria-pressed="true"] { color: var(--error); }
+.v3-flot-fila {
+    display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 6px 16px 12px; border: 0; background: none;
+    font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.v3-flot-fila + .v3-flot-fila { border-top: 1px solid var(--border); padding-top: 10px; }
+.v3-flot-fila:last-child { border-radius: 0 0 15px 15px; }
+.v3-flot-fila:hover { background: var(--bg-color); }
+.v3-flot-lbl { font-size: .72rem; font-weight: 600; color: var(--text-muted); }
+.v3-flot-val { font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.v3-flot-val small { margin-left: 7px; font-size: .78rem; font-weight: 600; letter-spacing: 0; color: var(--text-muted); }
+.v3-flot-sub { font-size: .74rem; font-weight: 500; color: var(--text-muted); }
+.v3-flot-btn:focus-visible, .v3-flot-fila:focus-visible, .v3-flot-bola:focus-visible { outline: none; box-shadow: var(--v3-focus); }
+
+/* Falta poco para un retiro (ámbar) o ya se pasó la hora (rojo): solo cambia la primera fila */
+.v3-flot.alerta { border-color: #F59E0B; animation: v3-flot-pulso 2s ease-in-out infinite; }
+.v3-flot.alerta .v3-flot-fila:first-child .v3-flot-val,
+.v3-flot.alerta .v3-flot-fila:first-child .v3-flot-val small { color: #B45309; }
+.v3-flot.tarde { border-color: var(--error); animation: v3-flot-pulso-rojo 1.4s ease-in-out infinite; }
+.v3-flot.tarde .v3-flot-fila:first-child .v3-flot-val,
+.v3-flot.tarde .v3-flot-fila:first-child .v3-flot-val small { color: #B91C1C; }
+@keyframes v3-flot-pulso { 0%, 100% { box-shadow: var(--v3-shadow-xl), 0 0 0 0 rgba(245, 158, 11, .45); } 50% { box-shadow: var(--v3-shadow-xl), 0 0 0 7px rgba(245, 158, 11, 0); } }
+@keyframes v3-flot-pulso-rojo { 0%, 100% { box-shadow: var(--v3-shadow-xl), 0 0 0 0 rgba(239, 68, 68, .5); } 50% { box-shadow: var(--v3-shadow-xl), 0 0 0 8px rgba(239, 68, 68, 0); } }
+
+/* Achicado: un círculo con el total */
+.v3-flot-bola { display: none; }
+.v3-flot.plegado { width: auto; border-radius: 999px; border-color: transparent; background: transparent; }
+.v3-flot.plegado .v3-flot-cab, .v3-flot.plegado .v3-flot-cuerpo { display: none; }
+.v3-flot.plegado .v3-flot-bola {
+    display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--primary); color: #fff; font: 800 1.05rem Inter, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.v3-flot.plegado.alerta .v3-flot-bola { background: #B45309; }
+.v3-flot.plegado.tarde .v3-flot-bola { background: #B91C1C; }
+
+@media (max-width: 700px) {
+    .v3-flot { right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); }
+    .v3-flot-btn { width: 40px; height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .v3-flot.alerta, .v3-flot.tarde { animation: none; }
+}

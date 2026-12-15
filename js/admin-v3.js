@@ -12,6 +12,7 @@
  *  4. Inicio: 3 números del día + "Para hacer hoy" + números en el menú
  *  5. Tarjeta de sellos en Sumar Cafecito
  *  6. Barra inferior en el celular
+ *  7. Flotante de pendientes (retiros + tienda), arrastrable y con sonido
  */
 import { db } from './firebase-config.js';
 import {
@@ -39,6 +40,9 @@ const ICO = {
     star: '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',
     cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
+    campana: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+    campanaOff: '<path d="M8.7 3a6 6 0 0 1 9.3 5c0 2.4.4 4.2 1 5.6M6 8c0 7-3 9-3 9h13"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0M2 2l20 20"/>',
+    menos: '<path d="M5 12h14"/>',
     regalo: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
 };
 const svg = (k, cls = 'mx-ico') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;
@@ -367,6 +371,15 @@ function ponerNumero(id, n) {
     });
 }
 
+// Órdenes de la tienda pagadas o en preparación (un conteo: casi no consume lecturas)
+async function contarOrdenes() {
+    const s = await getCountFromServer(query(collection(db, 'ordenes'), where('estado', 'in', ['pagado', 'en_preparacion'])));
+    pendientes.ordenes = s.data().count;
+    ponerNumero('tienda-ordenes', pendientes.ordenes);
+    pintarTareas();
+    pintarFlotante();
+}
+
 async function cargarPendientes() {
     if (Date.now() - ultimaCarga < 2 * 60 * 1000) return;
     ultimaCarga = Date.now();
@@ -374,9 +387,7 @@ async function cargarPendientes() {
     const hace = (dias) => { const d = new Date(); d.setDate(d.getDate() - dias); return d; };
 
     const tareas = [
-        // Órdenes pagadas o en preparación (un conteo: casi no consume lecturas)
-        getCountFromServer(query(collection(db, 'ordenes'), where('estado', 'in', ['pagado', 'en_preparacion'])))
-            .then(s => { pendientes.ordenes = s.data().count; }),
+        contarOrdenes(),
         // Misma regla que la bandeja de Reviews, acotada al último mes
         getDocs(query(collection(db, 'google_reviews'), where('fecha', '>=', hace(30).toISOString().slice(0, 10))))
             .then(s => {
@@ -407,6 +418,7 @@ async function cargarPendientes() {
     r.filter(x => x.status === 'rejected').forEach(x => console.warn('[v3] pendientes', x.reason));
     Object.keys(pendientes).forEach(k => { if (pendientes[k] === null) pendientes[k] = 0; });
     ponerNumero('tienda-ordenes', pendientes.ordenes);
+    pintarFlotante();
     ponerNumero('reviews', pendientes.reviews);
     ponerNumero('tienda-carrito-abandonado', pendientes.carritos);
     pintarTareas();
@@ -414,17 +426,50 @@ async function cargarPendientes() {
 
 // Pedí y retirá: pedidos abiertos (recibidos o listos) de hoy en adelante, EN VIVO porque
 // son para dentro de un rato. Son pocos documentos; los simulados no cuentan.
+const fechaLocal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 let escuchandoRetiros = false;
 function escucharRetiros() {
     if (escuchandoRetiros) return;
     escuchandoRetiros = true;
+    let primera = true;
     onSnapshot(query(collection(db, 'pedidos_retiro'), where('estado', 'in', ['recibido', 'listo'])), (snap) => {
-        const d = new Date();
-        const hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        pendientes.retiros = snap.docs.map(x => x.data()).filter(p => !p.simulado && (p.retiro?.fecha || '') >= hoy).length;
+        const hoy = fechaLocal();
+        const cuenta = (p) => !p.simulado && (p.retiro?.fecha || '') >= hoy;
+        flot.retiros = snap.docs.map(x => x.data()).filter(cuenta).map(p => ({
+            estado: p.estado, fecha: p.retiro.fecha, hora: p.retiro.hora || '',
+            ts: p.retiro.ts?.toMillis?.() ?? Date.parse(`${p.retiro.fecha}T${p.retiro.hora || '00:00'}:00-03:00`),
+        }));
+        if (!primera && snap.docChanges().some(c => c.type === 'added' && c.doc.data().estado === 'recibido' && cuenta(c.doc.data()))) sonar();
+        primera = false;
+        pendientes.retiros = flot.retiros.length;
         ponerNumero('retiros', pendientes.retiros);
         pintarTareas();
+        pintarFlotante();
     }, (e) => { escuchandoRetiros = false; console.warn('[v3] retiros', e.message); });
+}
+
+// Tienda: escucha solo las órdenes de HOY (pocas lecturas). Cuando una pasa a "pagado"
+// suena y se recuenta lo pendiente; así el número no espera a la recarga de cada 5 min.
+let escuchandoOrdenes = false;
+function escucharOrdenesHoy() {
+    if (escuchandoOrdenes) return;
+    escuchandoOrdenes = true;
+    const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    const estados = new Map();
+    let primera = true;
+    onSnapshot(query(collection(db, 'ordenes'), where('timestamp', '>=', Timestamp.fromDate(hoy))), (snap) => {
+        let nueva = false;
+        snap.docChanges().forEach(c => {
+            const estado = c.type === 'removed' ? null : c.doc.data().estado;
+            if (estado === 'pagado' && estados.get(c.doc.id) !== 'pagado') nueva = true;
+            estados.set(c.doc.id, estado);
+        });
+        if (!primera) {
+            if (nueva) sonar();
+            contarOrdenes().catch(e => console.warn('[v3] órdenes', e.message));
+        }
+        primera = false;
+    }, (e) => { escuchandoOrdenes = false; console.warn('[v3] órdenes de hoy', e.message); });
 }
 
 // Espera a que el panel verifique la sesión antes de leer datos
@@ -556,8 +601,176 @@ function armarBarraCelular() {
     document.body.append(barra);
 }
 
+/* ══ 7. Flotante de pendientes ════════════════════════════════════════ */
+// Pastilla fija que se ve en todas las secciones mientras haya retiros abiertos u
+// órdenes de la tienda para preparar. Se arrastra (recuerda dónde quedó), se achica
+// a un círculo con el número y suena cuando entra un pedido (se puede silenciar).
+const flot = { el: null, retiros: [], plegado: leer('v3-flot-plegado') === '1', mudo: leer('v3-flot-mudo') === '1' };
+const ALERTA_MIN = 10;   // minutos antes del retiro en que se pone en alerta
+
+// El navegador solo deja sonar después de un toque o tecla en la página
+let audioCtx = null;
+function prepararAudio() {
+    try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch { /* sin audio */ }
+}
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, prepararAudio, { passive: true }));
+
+function sonar(forzar = false) {
+    if ((flot.mudo && !forzar) || !audioCtx || audioCtx.state !== 'running') return;
+    const t0 = audioCtx.currentTime;
+    [[880, 0], [1174.66, .17], [1567.98, .34]].forEach(([frec, desde]) => {
+        const osc = audioCtx.createOscillator(), vol = audioCtx.createGain();
+        osc.type = 'sine'; osc.frequency.value = frec;
+        vol.gain.setValueAtTime(0.0001, t0 + desde);
+        vol.gain.exponentialRampToValueAtTime(0.28, t0 + desde + .02);
+        vol.gain.exponentialRampToValueAtTime(0.0001, t0 + desde + .32);
+        osc.connect(vol).connect(audioCtx.destination);
+        osc.start(t0 + desde); osc.stop(t0 + desde + .34);
+    });
+}
+
+function textoFalta(min) {
+    if (min < 0) return `hace ${-min} min · atrasado`;
+    if (min === 0) return 'ahora';
+    if (min < 60) return `en ${min} min`;
+    return `en ${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`;
+}
+
+function pintarFlotante() {
+    const el = flot.el;
+    if (!el) return;
+    const ordenes = pendientes.ordenes || 0;
+    const total = flot.retiros.length + ordenes;
+    el.hidden = !total;
+    if (!total) return;
+
+    const porPreparar = flot.retiros.filter(p => p.estado === 'recibido').sort((a, b) => a.ts - b.ts);
+    const listos = flot.retiros.length - porPreparar.length;
+    const prox = porPreparar[0];
+    const min = prox ? Math.round((prox.ts - Date.now()) / 60000) : null;
+    el.classList.toggle('alerta', prox != null && min < ALERTA_MIN && min >= 0);
+    el.classList.toggle('tarde', prox != null && min < 0);
+    el.classList.toggle('plegado', flot.plegado);
+
+    const filas = [];
+    if (prox) {
+        const dia = prox.fecha === fechaLocal() ? '' : `${prox.fecha.slice(8)}/${prox.fecha.slice(5, 7)} `;
+        filas.push(`<button type="button" class="v3-flot-fila" data-ir="retiros">
+            <span class="v3-flot-lbl">Próximo retiro</span>
+            <span class="v3-flot-val">${esc(dia + prox.hora)}<small>${textoFalta(min)}</small></span>
+            <span class="v3-flot-sub">${porPreparar.length} por preparar${listos ? ` · ${listos} ${listos === 1 ? 'listo' : 'listos'}` : ''}</span>
+        </button>`);
+    } else if (listos) {
+        filas.push(`<button type="button" class="v3-flot-fila" data-ir="retiros">
+            <span class="v3-flot-lbl">Pedí y retirá</span>
+            <span class="v3-flot-val">${listos}<small>${listos === 1 ? 'listo' : 'listos'}</small></span>
+            <span class="v3-flot-sub">${listos === 1 ? 'Esperando que lo retiren' : 'Esperando que los retiren'}</span>
+        </button>`);
+    }
+    if (ordenes) {
+        filas.push(`<button type="button" class="v3-flot-fila" data-ir="tienda-ordenes">
+            <span class="v3-flot-lbl">Tienda online</span>
+            <span class="v3-flot-val">${ordenes}<small>${ordenes === 1 ? 'orden' : 'órdenes'}</small></span>
+            <span class="v3-flot-sub">Para preparar</span>
+        </button>`);
+    }
+    $('.v3-flot-cuerpo', el).innerHTML = filas.join('');
+
+    const bola = $('.v3-flot-bola', el);
+    bola.textContent = total > 99 ? '99+' : total;
+    bola.setAttribute('aria-label', `${total} ${total === 1 ? 'pendiente' : 'pendientes'}. Abrir`);
+    const mudo = $('[data-flot="mudo"]', el);
+    mudo.innerHTML = svg(flot.mudo ? 'campanaOff' : 'campana');
+    mudo.setAttribute('aria-label', flot.mudo ? 'Activar el sonido de pedidos nuevos' : 'Silenciar el sonido de pedidos nuevos');
+    mudo.title = flot.mudo ? 'Sonido apagado' : 'Sonido prendido';
+    mudo.setAttribute('aria-pressed', String(flot.mudo));
+    ubicarFlotante();
+}
+
+// Posición guardada (esquina superior izquierda), siempre dentro de la pantalla
+function ubicarFlotante(pos) {
+    const el = flot.el;
+    if (!el || el.hidden) return;
+    if (!pos) { try { pos = JSON.parse(leer('v3-flot-pos') || 'null'); } catch { pos = null; } }
+    if (!pos) { el.style.left = el.style.top = ''; return; }   // sin mover: esquina por defecto (CSS)
+    const x = Math.max(8, Math.min(pos.x, innerWidth - el.offsetWidth - 8));
+    const y = Math.max(8, Math.min(pos.y, innerHeight - el.offsetHeight - 8));
+    el.style.left = `${x}px`; el.style.top = `${y}px`;
+    el.style.right = el.style.bottom = 'auto';
+}
+
+function armarFlotante() {
+    const el = document.createElement('section');
+    el.className = 'v3-flot'; el.hidden = true;
+    el.setAttribute('aria-label', 'Pendientes de pedidos');
+    el.innerHTML = `
+        <div class="v3-flot-cab">
+            <span class="v3-flot-asa" aria-hidden="true"></span>
+            <button type="button" class="v3-flot-btn" data-flot="mudo"></button>
+            <button type="button" class="v3-flot-btn" data-flot="plegar" aria-label="Achicar" title="Achicar">${svg('menos')}</button>
+        </div>
+        <div class="v3-flot-cuerpo"></div>
+        <button type="button" class="v3-flot-bola" data-flot="plegar"></button>`;
+    document.body.append(el);
+    flot.el = el;
+
+    // Arrastrar desde cualquier parte; si casi no se movió, cuenta como toque normal
+    let inicio = null, arrastrando = false, recienArrastrado = false;
+    el.addEventListener('pointerdown', (e) => {
+        if (e.button) return;
+        const r = el.getBoundingClientRect();
+        inicio = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId };
+    });
+    el.addEventListener('pointermove', (e) => {
+        if (!inicio || e.pointerId !== inicio.id) return;
+        if (!arrastrando) {
+            if (Math.hypot(e.clientX - inicio.x, e.clientY - inicio.y) < 6) return;
+            arrastrando = true;
+            try { el.setPointerCapture(inicio.id); } catch { /* puntero ya suelto */ }
+            el.classList.add('arrastrando');
+        }
+        ubicarFlotante({ x: e.clientX - inicio.dx, y: e.clientY - inicio.dy });
+    });
+    const soltar = () => {
+        if (arrastrando) {
+            guardar('v3-flot-pos', JSON.stringify({ x: parseFloat(el.style.left), y: parseFloat(el.style.top) }));
+            el.classList.remove('arrastrando');
+            recienArrastrado = true;
+            setTimeout(() => { recienArrastrado = false; }, 0);
+        }
+        inicio = null; arrastrando = false;
+    };
+    el.addEventListener('pointerup', soltar);
+    el.addEventListener('pointercancel', soltar);
+
+    el.addEventListener('click', (e) => {
+        if (recienArrastrado) { e.preventDefault(); e.stopPropagation(); return; }
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.ir) return ir(b.dataset.ir);
+        if (b.dataset.flot === 'plegar') {
+            flot.plegado = !flot.plegado;
+            guardar('v3-flot-plegado', flot.plegado ? '1' : '0');
+            pintarFlotante();
+            (flot.plegado ? $('.v3-flot-bola', el) : $('[data-flot="plegar"]', el)).focus();
+        }
+        if (b.dataset.flot === 'mudo') {
+            flot.mudo = !flot.mudo;
+            guardar('v3-flot-mudo', flot.mudo ? '1' : '0');
+            pintarFlotante();
+            if (!flot.mudo) { prepararAudio(); sonar(); }   // se escucha cómo suena al prenderlo
+        }
+    }, true);
+
+    addEventListener('resize', () => ubicarFlotante());
+    setInterval(pintarFlotante, 30000);   // los minutos que faltan
+}
+
 /* ══ Arranque ═════════════════════════════════════════════════════════ */
-const pasos = [armarMenu, armarPestanas, armarBuscador, armarInicio, armarTarjetas, armarLimpiar, armarBarraCelular];
+const pasos = [armarMenu, armarPestanas, armarBuscador, armarInicio, armarTarjetas, armarLimpiar, armarBarraCelular, armarFlotante];
 pasos.forEach(p => { try { p(); } catch (e) { console.warn('[v3]', p.name, e); } });
 
 document.querySelectorAll('.section-content').forEach(s =>
@@ -569,4 +782,5 @@ document.querySelectorAll('.section-content').forEach(s =>
 marcarActivo();
 cuandoHayaSesion(cargarPendientes);
 cuandoHayaSesion(escucharRetiros);
+cuandoHayaSesion(escucharOrdenesHoy);
 setInterval(() => { if (document.visibilityState === 'visible') cuandoHayaSesion(cargarPendientes); }, 5 * 60 * 1000);
