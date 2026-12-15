@@ -133,7 +133,7 @@
     }
     .flechas button:disabled { opacity: .35; cursor: default; }
     .carrusel {
-        display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px;
+        display: flex; gap: 14px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; padding-bottom: 6px;
         scrollbar-width: none; scroll-behavior: smooth;
     }
     .carrusel::-webkit-scrollbar { display: none; }
@@ -161,11 +161,13 @@
         display: flex; align-items: center; gap: 8px; background: var(--soft); border-radius: 999px; padding: 0 16px;
     }
     .buscador svg { width: 18px; height: 18px; color: var(--muted); flex-shrink: 0; }
-    .buscador input { flex: 1; border: none; background: none; padding: 11px 0; font-size: .92rem; outline: none; min-width: 0; }
+    /* 16px: con menos, el iPhone hace zoom al tocar el buscador y la página queda corrida */
+    .buscador input { flex: 1; border: none; background: none; padding: 11px 0; font-size: 16px; outline: none; min-width: 0; }
     .buscador input::-webkit-search-cancel-button { display: none; }
     .buscador button { border: none; background: none; color: var(--muted); font-size: 1.1rem; padding: 4px; }
     .tabs {
         display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line);
+        overflow-y: hidden; overscroll-behavior-x: contain;   /* solo de costado: el subrayado no la deja moverse 1px arriba/abajo */
         margin-top: 6px;
     }
     .tabs::-webkit-scrollbar { display: none; }
@@ -327,7 +329,7 @@
     .opcion-pago .tit { font-weight: 700; font-size: .9rem; }
     .opcion-pago .det { font-size: .78rem; color: var(--muted); margin-top: 2px; font-weight: 400; display: block; }
     .aviso { background: var(--warn-bg); color: var(--warn); border-radius: 12px; padding: 12px 14px; font-size: .84rem; line-height: 1.45; }
-    .campo { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 10px; font-size: .92rem; margin-bottom: 10px; background: var(--white); }
+    .campo { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 16px; margin-bottom: 10px; background: var(--white); }   /* 16px: sin zoom en el iPhone */
     textarea.campo { resize: vertical; min-height: 64px; }
     .total-fila { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
     .total-fila .lbl { font-weight: 600; color: var(--muted); }
