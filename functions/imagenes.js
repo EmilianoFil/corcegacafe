@@ -13,8 +13,9 @@ const { onRequest } = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
 
-// Solo fotos de productos: nada de otras carpetas ni rutas raras
-const RUTA = /^\/img\/(productos\/[\w.-]+\.(?:jpe?g|png|webp))$/i;
+// Solo fotos de productos (incluye subcarpetas como productos/galeria/): nada de otras
+// carpetas ni rutas raras (las carpetas no pueden tener puntos, así que no hay "..")
+const RUTA = /^\/img\/(productos\/(?:[\w-]+\/)*[\w.-]+\.(?:jpe?g|png|webp))$/i;
 const TIPOS = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
 exports.imagenProducto = onRequest(
