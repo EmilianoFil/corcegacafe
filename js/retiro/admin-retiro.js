@@ -215,6 +215,8 @@ function cardPedido(p, nuevo) {
         ? (p.estado === 'retirado'
             ? `<div class="rt-pago rt-ok">💵 Cobrado al retirar · ${pesos(p.total)}</div>`
             : `<div class="rt-pago rt-cobrar">💵 Cobrar ${pesos(p.total)} al retirar</div>`)
+        : p.mp_payment_id && p.estado === 'cancelado'
+            ? `<div class="rt-pago rt-cobrar">💳 Pagó ${pesos(p.total)} con Mercado Pago · devolvérselo desde Mercado Pago (pago #${esc(p.mp_payment_id)})</div>`
         : `<div class="rt-pago rt-ok">💳 ${p.pagoSimulado ? 'Mercado Pago (simulado)' : 'Pagado con Mercado Pago'} · ${pesos(p.total)}</div>`;
     const btn = (estado, texto, clase = 'rt-btn') => `<button type="button" class="${clase}" data-estado="${estado}" data-id="${p.id}">${texto}</button>`;
     const acciones = {
@@ -260,7 +262,9 @@ async function cambiarEstado(id, estado, boton) {
     if (!p) return;
     const extra = {};
     if (estado === 'cancelado') {
-        const motivo = prompt(`¿Cancelar el pedido ${p.numero}? Le avisamos por mail.\n\nMotivo (opcional):`, '');
+        const avisoPago = p.mp_payment_id
+            ? `\n\n⚠️ Ya pagó ${pesos(p.total)} con Mercado Pago (pago #${p.mp_payment_id}). La devolución NO es automática: hacela desde Mercado Pago.` : '';
+        const motivo = prompt(`¿Cancelar el pedido ${p.numero}? Le avisamos por mail.${avisoPago}\n\nMotivo (opcional):`, '');
         if (motivo === null) return;
         if (motivo.trim()) extra.motivoCancelacion = motivo.trim().slice(0, 200);
     }
@@ -370,7 +374,7 @@ function montarConfig() {
         <h4>Medios de pago</h4>
         <p class="rt-desc">Encendé los que quieras. Cada cliente ve solo los que tiene habilitados.</p>
         <div class="rt-fila">
-            <div class="rt-txt"><div class="rt-tit">Mercado Pago</div><div class="rt-sub">Pago online por adelantado (en la prueba es simulado)</div></div>
+            <div class="rt-txt"><div class="rt-tit">Mercado Pago</div><div class="rt-sub">Pago online por adelantado. En modo Real se cobra de verdad (misma cuenta que la tienda); en Simulación no se cobra.</div></div>
             ${switchHTML('rt-cfg-mp', 'Mercado Pago')}
         </div>
         <div class="rt-fila rt-apilable">
@@ -428,7 +432,7 @@ function renderConfig() {
     const marcar = (cont, valor) => document.querySelectorAll(`#${cont} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === valor));
     marcar('rt-cfg-modo', cfg.modo);
     $('rt-sub-modo').textContent = cfg.modo === 'real'
-        ? 'Real: se guardan, llegan por Telegram y mail, aparecen en Pedidos y se imprimen en la comandera del local.'
+        ? 'Real: se guardan, llegan por Telegram y mail, aparecen en Pedidos y se imprimen en la comandera del local. Mercado Pago cobra de verdad y el pedido entra recién cuando el pago está aprobado.'
         : 'Simulación: se guardan como "Simulado" y aparecen en Pedidos, no avisan por Telegram y los mails (del cliente y del local) llegan solo a emilianofilgueira@gmail.com. Al pasar a Real se borran todos.';
     marcar('rt-cfg-acceso', cfg.acceso);
     $('rt-sub-acceso').textContent = cfg.acceso === 'todos' ? 'Cualquier cliente logueado.' : 'Solo los usuarios del panel. Los clientes ven "Muy pronto".';

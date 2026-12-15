@@ -596,7 +596,7 @@
 
         <!-- Confirmación -->
         <div class="cajon-cuerpo" id="panel-ok" hidden>
-            <div class="ok-icono" aria-hidden="true">✓</div>
+            <div class="ok-icono" id="ok-icono" aria-hidden="true">✓</div>
             <h2 class="centro" id="titulo-ok" style="font-size:1.1rem">¡Pedido recibido!</h2>
             <p class="resumen-ok centro" id="resumen-ok"></p>
             <p class="nota-prueba" id="nota-prueba"></p>
@@ -651,6 +651,9 @@ import { textoComanda, etiquetaDia } from './js/retiro/comanda.js';
 import { appInterna, esIOS, hrefNavegador } from './js/app-interna.js?v=3';
 
 const crearPedidoRetiro = httpsCallable(getFunctions(app, 'us-central1'), 'crearPedidoRetiro');
+const estadoPagoRetiro = httpsCallable(getFunctions(app, 'us-central1'), 'estadoPagoRetiro');
+// Pedido que se fue a pagar a Mercado Pago (para devolverlo al carrito si el pago no sale)
+const CLAVE_PAGO = 'retiro_pago_en_curso';
 // Mismos emails maestros que js/admin-guard.js
 const ADMIN_EMAILS = ['emilianofilgueira@gmail.com', 'lemacafesrl@gmail.com'];
 
@@ -680,6 +683,8 @@ let deConfianza = false;
 let esAdmin = false;
 let clavePedido = null;
 let enviando = false;
+let yendoAPagar = false;      // ya salimos hacia Mercado Pago: la pantalla de envío queda puesta
+let pagoPorConfirmar = null;  // volvimos de Mercado Pago: { ref, paymentId, fallo, guardado }
 let misPedidos = [];
 let desuscribirMisPedidos = null;
 let secciones = [];
@@ -854,7 +859,7 @@ function urlConPedido() {
     const u = new URL(location.href);
     u.hash = '';
     u.searchParams.delete('c');
-    if (carrito.size) u.searchParams.set('c', [...carrito].map(([id, n]) => `${id}.${n}`).join('-'));
+    if (carrito.size) u.searchParams.set('c', carritoATexto());
     return u.toString();
 }
 
@@ -868,16 +873,21 @@ function prepararAppInterna() {
     $('btn-abrir-afuera').href = hrefNavegador(urlConPedido());
 }
 
+const carritoATexto = () => [...carrito].map(([id, n]) => `${id}.${n}`).join('-');
+function carritoDeTexto(c) {
+    String(c || '').split('-').forEach(par => {
+        const [id, n] = par.split('.');
+        const cant = Math.min(20, parseInt(n, 10) || 0);
+        if (plato(id) && cant > 0) carrito.set(id, cant);
+    });
+}
+
 // Si la página se abrió con ?c=… (desde Instagram), recuperar el pedido
 function recuperarPedidoDeUrl() {
     const u = new URL(location.href);
     const c = u.searchParams.get('c');
     if (!c) return;
-    c.split('-').forEach(par => {
-        const [id, n] = par.split('.');
-        const cant = Math.min(20, parseInt(n, 10) || 0);
-        if (plato(id) && cant > 0) carrito.set(id, cant);
-    });
+    carritoDeTexto(c);
     u.searchParams.delete('c');
     history.replaceState(null, '', u.toString());
     if (carrito.size) toast('Recuperamos tu pedido 🙌');
@@ -1194,6 +1204,8 @@ function renderItemsPedido() {
     validarPedido();
 }
 
+const nuevaClave = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
+
 function abrirPedido() {
     if (!usuario) { despuesDeLogin = 'pedido'; return abrirLogin(); }
     if (!puedePedir()) {
@@ -1202,7 +1214,7 @@ function abrirPedido() {
         return;
     }
     if (!clavePedido) medir('begin_checkout', itemsCarritoGA());
-    clavePedido = clavePedido || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
+    clavePedido = clavePedido || nuevaClave();
     renderHorarios();
     renderPagos();
     $('bloque-whatsapp').hidden = !!perfil.whatsapp;
@@ -1231,6 +1243,7 @@ function validarPedido() {
 async function confirmarPedido() {
     if (!horaElegida) { $('pedido-error').textContent = 'Elegí a qué hora pasás.'; return; }
     if (enviando) return;
+    clavePedido = clavePedido || nuevaClave();
     const tel = (perfil.whatsapp || $('pedido-tel').value.trim()).replace(/\D/g, '');
     const nota = $('pedido-nota').value.trim();
     let real = config.modo === 'real';
@@ -1252,6 +1265,17 @@ async function confirmarPedido() {
             items: pedido.items.map(i => ({ platoId: i.platoId, qty: i.qty })),
             fecha: diaElegido, hora: horaElegida, metodoPago: pagoElegido, nota, whatsapp: tel,
         });
+        if (data.pagar) {
+            // Mercado Pago real: el pedido se crea cuando se confirma el pago. Guardamos el
+            // carrito por si el pago no sale, y cada intento de pago lleva su propia clave.
+            try { localStorage.setItem(CLAVE_PAGO, JSON.stringify({ ref: data.ref, c: carritoATexto(), nota, ts: Date.now() })); } catch { /* sin almacenamiento: igual se puede pagar */ }
+            medir('add_payment_info', itemsCarritoGA(), { payment_type: 'mercadopago' });
+            clavePedido = null;
+            yendoAPagar = true;
+            $('enviando-tit').textContent = 'Te llevamos a Mercado Pago';
+            location.href = data.pagar;
+            return;
+        }
         pedido = { ...pedido, numero: data.numero, items: data.items, total: data.total, cliente: data.cliente };
         real = !data.simulado;
         if (real) medir('purchase', (data.items || []).filter(i => plato(i.platoId)).map(i => itemGA(plato(i.platoId), i.qty)), {
@@ -1263,27 +1287,142 @@ async function confirmarPedido() {
             ? e.message : 'No pudimos enviar el pedido. Probá de nuevo.';
         return;
     } finally {
-        enviando = false; validarPedido();
-        $('pantalla-enviando').hidden = true;
+        if (!yendoAPagar) {
+            enviando = false; validarPedido();
+            $('pantalla-enviando').hidden = true;
+        }
     }
 
-    const etiqueta = etiquetaDia(diaElegido);
-    $('titulo-ok').textContent = real ? `¡Pedido ${pedido.numero} recibido!` : `¡Pedido ${pedido.numero} recibido! (simulado)`;
-    $('resumen-ok').innerHTML = `Te esperamos <strong>${esc(etiqueta.toLowerCase())} a las ${horaElegida}</strong>.<br>` +
-        (pagoElegido === 'alRetirar' ? `Pagás <strong>${pesos(pedido.total)}</strong> al retirar.`
-            : real ? 'Pago con Mercado Pago <strong>simulado</strong> (prueba).' : 'Ya está pago con Mercado Pago.') +
-        (config.avisoDemora ? `<br><span style="font-size:.8rem;color:var(--muted)">${esc(config.avisoDemora)}</span>` : '');
-    $('nota-prueba').innerHTML = real
-        ? 'Te mandamos un mail con el detalle. Podés seguirlo en <strong>Mis pedidos</strong>.<br>Así le llega la comanda a la cocina:'
-        : 'Esto es una <strong>simulación</strong>: el pedido se guardó para verlo en el panel, pero no avisa a nadie y solo se imprime si en el admin está prendido "Imprimir los simulados". Se borra al pasar a modo real.<br>Así sale la comanda en el local:';
-    $('comanda').textContent = textoComanda(pedido, etiqueta);
     clavePedido = null;
     const ids = [...carrito.keys()];
     carrito.clear(); horaElegida = null; $('pedido-nota').value = '';
     ids.forEach(refrescarPlato);
     actualizarCarrito();
+    mostrarConfirmacion(pedido, real);
+}
+
+// Panel "¡Pedido recibido!" con la comanda. pedido.pagoSimulado: Mercado Pago sin cobro (simulación)
+function mostrarConfirmacion(pedido, real) {
+    const { fecha, hora } = pedido.retiro;
+    const etiqueta = etiquetaDia(fecha);
+    $('ok-icono').textContent = '✓';
+    $('titulo-ok').textContent = real ? `¡Pedido ${pedido.numero} recibido!` : `¡Pedido ${pedido.numero} recibido! (simulado)`;
+    $('resumen-ok').innerHTML = `Te esperamos <strong>${esc(etiqueta.toLowerCase())} a las ${esc(hora)}</strong>.<br>` +
+        (pedido.metodoPago === 'alRetirar' ? `Pagás <strong>${pesos(pedido.total)}</strong> al retirar.`
+            : pedido.pagoSimulado ? 'Pago con Mercado Pago <strong>simulado</strong>: no se cobró nada.'
+            : `Ya pagaste <strong>${pesos(pedido.total)}</strong> con Mercado Pago.`) +
+        (config.avisoDemora ? `<br><span style="font-size:.8rem;color:var(--muted)">${esc(config.avisoDemora)}</span>` : '');
+    $('nota-prueba').innerHTML = real
+        ? 'Te mandamos un mail con el detalle. Podés seguirlo en <strong>Mis pedidos</strong>.<br>Así le llega la comanda a la cocina:'
+        : 'Esto es una <strong>simulación</strong>: el pedido se guardó para verlo en el panel, pero no avisa a nadie y solo se imprime si en el admin está prendido "Imprimir los simulados". Se borra al pasar a modo real.<br>Así sale la comanda en el local:';
+    $('nota-prueba').hidden = false;
+    $('comanda').textContent = textoComanda(pedido, etiqueta);
+    $('comanda').hidden = false;
     mostrarPanel('ok');
 }
+
+// Mismo panel, para avisos de pago que no terminaron en pedido
+function mostrarAvisoPago(titulo, html) {
+    $('ok-icono').textContent = '!';
+    $('titulo-ok').textContent = titulo;
+    $('resumen-ok').innerHTML = html;
+    $('nota-prueba').hidden = true;
+    $('comanda').hidden = true;
+    mostrarPanel('ok');
+    $('cajon-titulo').textContent = 'Tu pago';
+}
+
+// ─── Vuelta de Mercado Pago ─────────────────────────────────────────────────
+// Mercado Pago vuelve a /pediyretira?pago=ok|fallo|pendiente&ref=…&payment_id=…
+function leerVueltaDePago() {
+    const u = new URL(location.href);
+    const pago = u.searchParams.get('pago');
+    if (!pago) return;
+    const ref = u.searchParams.get('ref') || '';
+    const paymentId = u.searchParams.get('payment_id') || u.searchParams.get('collection_id') || '';
+    ['pago', 'ref', 'collection_id', 'collection_status', 'payment_id', 'status', 'external_reference', 'payment_type',
+        'merchant_order_id', 'preference_id', 'site_id', 'processing_mode', 'merchant_account_id'].forEach(k => u.searchParams.delete(k));
+    history.replaceState(null, '', u.toString());
+    if (!/^[a-f0-9]{32}$/.test(ref)) return;
+    let guardado = null;
+    try { guardado = JSON.parse(localStorage.getItem(CLAVE_PAGO) || 'null'); } catch { /* sin almacenamiento */ }
+    pagoPorConfirmar = {
+        ref, paymentId: /^\d+$/.test(paymentId) ? paymentId : '', fallo: pago === 'fallo',
+        guardado: guardado?.ref === ref ? guardado : null,
+    };
+    if (pagoPorConfirmar.fallo) return;
+    $('enviando-tit').textContent = 'Confirmando tu pago';
+    $('pantalla-enviando').hidden = false;
+}
+
+// El pago no salió: el pedido vuelve al carrito para reintentar
+function devolverPedidoAlCarrito(guardado) {
+    try { localStorage.removeItem(CLAVE_PAGO); } catch { /* nada */ }
+    if (!guardado || carrito.size) return;
+    carritoDeTexto(guardado.c);
+    if (guardado.nota) $('pedido-nota').value = guardado.nota;
+    [...carrito.keys()].forEach(refrescarPlato);
+    actualizarCarrito();
+}
+
+async function resolverVueltaDePago() {
+    const p = pagoPorConfirmar;
+    if (!p || p.enCurso) return;
+    const AVISO_NO_COBRADO = 'No se te cobró nada y el pedido <strong>no se envió</strong>. Lo dejamos en tu carrito para que pruebes de nuevo o elijas otro medio de pago.';
+    if (p.fallo) {
+        pagoPorConfirmar = null;
+        devolverPedidoAlCarrito(p.guardado);
+        return mostrarAvisoPago('El pago no se completó', AVISO_NO_COBRADO);
+    }
+    if (!usuario) {   // hace falta la cuenta para ver el pedido (p. ej. si Mercado Pago volvió en otro navegador)
+        $('pantalla-enviando').hidden = true;
+        despuesDeLogin = 'pago';
+        toast('Entrá con tu cuenta para ver tu pedido');
+        return abrirLogin();
+    }
+    p.enCurso = true;
+    $('pantalla-enviando').hidden = false;
+    let data = null, ajeno = false;
+    for (let i = 0; i < 8; i++) {
+        try {
+            ({ data } = await estadoPagoRetiro({ ref: p.ref, paymentId: p.paymentId }));
+        } catch (e) {
+            console.error(e);
+            if (e.code === 'functions/not-found') { ajeno = true; break; }
+        }
+        if (data && data.estado !== 'pendiente') break;
+        await new Promise(r => setTimeout(r, 2500));
+    }
+    pagoPorConfirmar = null;
+    $('pantalla-enviando').hidden = true;
+    $('enviando-tit').textContent = 'Enviando tu pedido';
+
+    if (data?.estado === 'pagado') {
+        if (p.guardado) {   // solo la primera vez (no al recargar la página)
+            try { localStorage.removeItem(CLAVE_PAGO); } catch { /* nada */ }
+            medir('purchase', (data.items || []).filter(i => plato(i.platoId)).map(i => itemGA(plato(i.platoId), i.qty)), {
+                transaction_id: data.numero, affiliation: LISTA_GA, payment_type: 'mercadopago', value: data.total,
+            });
+        }
+        return mostrarConfirmacion({ ...data, metodoPago: 'mercadopago', pagoSimulado: false }, true);
+    }
+    if (data?.estado === 'rechazado') {
+        devolverPedidoAlCarrito(p.guardado);
+        return mostrarAvisoPago('El pago fue rechazado', AVISO_NO_COBRADO);
+    }
+    if (ajeno) return mostrarAvisoPago('No encontramos ese pago', 'Entrá con la misma cuenta con la que hiciste el pedido para verlo.');
+    mostrarAvisoPago('Estamos confirmando tu pago',
+        'Todavía no nos llegó la confirmación de Mercado Pago. <strong>No vuelvas a pagar</strong>: si el pago salió, en unos minutos te llega el mail y lo ves en <strong>Mis pedidos</strong>. Si no aparece, escribinos.');
+}
+
+// Si se vuelve con "atrás" desde Mercado Pago, la página revive tal como quedó: destrabarla
+addEventListener('pageshow', (e) => {
+    if (!e.persisted || !yendoAPagar) return;
+    yendoAPagar = false; enviando = false;
+    $('pantalla-enviando').hidden = true;
+    $('enviando-tit').textContent = 'Enviando tu pedido';
+    validarPedido();
+});
 
 // ─── Mis pedidos ────────────────────────────────────────────────────────────
 const ESTADOS = { recibido: 'Recibido', listo: '¡Listo para retirar!', retirado: 'Retirado', cancelado: 'Cancelado', no_vino: 'No retirado' };
@@ -1498,6 +1637,7 @@ async function iniciar() {
     $('badge-prueba').textContent = config.modo === 'real' ? 'Prueba real' : 'Simulación';
     $('badge-prueba').hidden = config.acceso === 'todos' && config.modo === 'real';
     recuperarPedidoDeUrl();
+    leerVueltaDePago();
     renderPortada();
     renderEstadoLocal();
     renderSugerencia();
@@ -1515,6 +1655,7 @@ async function iniciar() {
             desuscribirMisPedidos?.(); desuscribirMisPedidos = null; misPedidos = [];
             perfil = {}; deConfianza = esAdmin = false;
             $('btn-usuario').textContent = 'Entrar';
+            resolverVueltaDePago();
             return;
         }
         try { await cargarUsuario(user); } catch (e) { console.error(e); }
@@ -1524,6 +1665,7 @@ async function iniciar() {
             if (despuesDeLogin === 'pedido') abrirPedido(); else cerrar('cajon');
             despuesDeLogin = null;
         }
+        resolverVueltaDePago();
     });
 }
 iniciar();

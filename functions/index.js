@@ -1348,6 +1348,9 @@ exports.webhookMP = onRequest(
 
           logger.info(`Pedido ${orderId} - Estado MP: ${status}`);
 
+          // Los cobros de "Pedí y retirá" (retiro_…) los confirma webhookRetiroMP (functions/retiro.js)
+          if (String(orderId || "").startsWith("retiro_")) return res.status(200).send("OK");
+
           if (orderId && (status === 'approved' || status === 'authorized')) {
             // Idempotencia: verificar si el pago ya fue procesado
             const ordenRef = db.collection("ordenes").doc(orderId);
@@ -3671,4 +3674,6 @@ Object.assign(exports, require("./retiro")({
   zeptoToken: zeptoFunctions.zeptoToken,
   TELEGRAM_BOT_TOKEN,
   notificarTelegram: _notificarTelegram,
+  mpAccessToken,
+  MP_INTEGRATOR_ID,
 }));

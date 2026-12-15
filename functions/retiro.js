@@ -15,13 +15,24 @@
  * La comanda la imprime el print-service del local (CorcegaImpresora.exe, ver
  * print-service/ticket-retiro.js): escucha "recibido", marca impreso:true y
  * reimprime cuando el admin pone reimprimir:true. Los simulados solo salen si
- * config/retiro.imprimirSimulados está prendido. Mercado Pago todavía no está
- * integrado: si se elige, el pedido queda marcado como pago SIMULADO.
+ * config/retiro.imprimirSimulados está prendido.
+ *
+ * Mercado Pago (Checkout Pro, misma cuenta que la tienda: secreto MP_ACCESS_TOKEN):
+ * - En modo simulación NO se cobra: el pedido queda marcado como pago SIMULADO.
+ * - En modo real, crearPedidoRetiro NO crea el pedido: guarda lo validado en
+ *   "pedidos_retiro_pago" (solo servidor), crea la preferencia y devuelve el link
+ *   de pago. El pedido recién nace (numerado, pagado:true) cuando Mercado Pago
+ *   confirma el pago aprobado, así nada llega a la cocina sin estar cobrado.
+ * - Dos caminos llegan a la misma confirmación idempotente (confirmarPago):
+ *   webhookRetiroMP (aviso de Mercado Pago) y estadoPagoRetiro (onCall que usa
+ *   la página cuando el cliente vuelve del pago, por si el aviso se demora).
  */
-const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const crypto = require("crypto");
+const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
 const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
+const { MercadoPagoConfig, Preference, Payment } = require("mercadopago");
 
 // Argentina es UTC-3 todo el año (sin horario de verano)
 const AR_OFFSET_MS = 3 * 60 * 60 * 1000;
@@ -32,6 +43,17 @@ const ESTADOS = ["recibido", "listo", "retirado", "cancelado", "no_vino"];
 const MAIL_PRUEBAS = "emilianofilgueira@gmail.com";
 // Aviso de pedido nuevo para el local (además del Telegram)
 const MAILS_LOCAL = ["emilianofilgueira@gmail.com"];
+
+// ── Mercado Pago ─────────────────────────────────────────────────────────────
+const SITIO = "https://corcegacafe.com.ar";
+const COL_PAGO = "pedidos_retiro_pago";      // pagos iniciados (solo servidor)
+const PAGO_VENCE_MIN = 15;                   // minutos para pagar antes de que venza el link
+const PREFIJO_REF = "retiro_";               // external_reference = retiro_<id del pago>
+const RE_REF = /^retiro_([a-f0-9]{32})$/;
+/** Id corto y determinístico del pago a partir del id del pedido (uid_clave) */
+const idPago = (pedidoId) => crypto.createHash("sha256").update(pedidoId).digest("hex").slice(0, 32);
+/** Fecha ISO con el huso de Argentina, como la pide Mercado Pago */
+const isoAR = (ms) => new Date(ms - AR_OFFSET_MS).toISOString().replace("Z", "-03:00");
 
 const CONFIG_DEFAULT = {
   activo: true,
@@ -137,9 +159,134 @@ function mailHtml({ titulo, intro, pedido, extra = "" }) {
 }
 
 // ── Factory: recibe los helpers/secretos que ya existen en index.js ─────────
-module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, TELEGRAM_BOT_TOKEN, notificarTelegram }) {
+module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, TELEGRAM_BOT_TOKEN, notificarTelegram, mpAccessToken, MP_INTEGRATOR_ID }) {
 
-  const crearPedidoRetiro = onCall({ region: "us-central1" }, async (req) => {
+  const clienteMP = () => new MercadoPagoConfig({ accessToken: mpAccessToken.value(), options: { integratorId: MP_INTEGRATOR_ID } });
+  const URL_WEBHOOK = `https://us-central1-${process.env.GCLOUD_PROJECT || "corcega-loyalty-club"}.cloudfunctions.net/webhookRetiroMP`;
+
+  /**
+   * Modo real + Mercado Pago: guarda el pedido ya validado como "pago pendiente"
+   * y devuelve el link de pago. El pedido se crea en confirmarPago.
+   */
+  async function iniciarPagoMP({ ref, cliente, items, total, fecha, hora, nota, prueba, ahora }) {
+    if (!(total > 0)) throw new HttpsError("failed-precondition", "El pedido no tiene importe para cobrar.");
+    const pagoId = idPago(ref.id);
+    const pagoRef = db.collection(COL_PAGO).doc(pagoId);
+    const ya = await pagoRef.get();
+    if (ya.exists) {
+      const g = ya.data();
+      // Reintento del mismo checkout: mismo link mientras no haya vencido
+      if (g.estado === "pendiente" && g.initPoint && g.vence?.toMillis?.() > ahora + 60000) {
+        return { id: ref.id, ref: pagoId, pagar: g.initPoint, simulado: false };
+      }
+    }
+
+    const vence = ahora + PAGO_VENCE_MIN * 60000;
+    let pref;
+    try {
+      pref = await new Preference(clienteMP()).create({
+        body: {
+          items: items.map((i) => ({
+            id: i.platoId, title: String(i.nombre).slice(0, 120), category_id: "food",
+            quantity: i.qty, unit_price: Number(i.precio), currency_id: "ARS",
+          })),
+          external_reference: PREFIJO_REF + pagoId,
+          back_urls: {
+            success: `${SITIO}/pediyretira?pago=ok&ref=${pagoId}`,
+            failure: `${SITIO}/pediyretira?pago=fallo&ref=${pagoId}`,
+            pending: `${SITIO}/pediyretira?pago=pendiente&ref=${pagoId}`,
+          },
+          auto_return: "approved",
+          // Es comida para dentro de un rato: el pago se aprueba o se rechaza en el momento
+          // (sin "en revisión") y sin medios en efectivo que se acreditan horas después.
+          binary_mode: true,
+          payment_methods: { excluded_payment_types: [{ id: "ticket" }, { id: "atm" }] },
+          expires: true,
+          expiration_date_from: isoAR(ahora),
+          expiration_date_to: isoAR(vence),
+          statement_descriptor: "CORCEGA CAFE",
+          notification_url: URL_WEBHOOK,
+          metadata: { tipo: "retiro" },
+        },
+      });
+    } catch (e) {
+      logger.error("Pedí y retirá: no se pudo crear la preferencia de Mercado Pago:", e);
+      throw new HttpsError("unavailable", "No pudimos conectar con Mercado Pago. Probá de nuevo en un momento.");
+    }
+    if (!pref?.init_point) throw new HttpsError("unavailable", "No pudimos conectar con Mercado Pago. Probá de nuevo en un momento.");
+
+    await pagoRef.set({
+      pedidoId: ref.id, uid: cliente.uid, estado: "pendiente",
+      cliente, items, total, retiro: { fecha, hora }, nota, prueba,
+      preferenceId: pref.id, initPoint: pref.init_point,
+      vence: admin.firestore.Timestamp.fromMillis(vence),
+      creado: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    return { id: ref.id, ref: pagoId, pagar: pref.init_point, simulado: false };
+  }
+
+  /**
+   * Consulta el pago en Mercado Pago y, si está aprobado, crea el pedido (una sola
+   * vez). La llaman el webhook y estadoPagoRetiro. Devuelve { estado, ref, numero? }.
+   */
+  async function confirmarPago(paymentId) {
+    const pay = await new Payment(clienteMP()).get({ id: String(paymentId) });
+    const m = RE_REF.exec(String(pay.external_reference || ""));
+    if (!m) return { estado: "ajeno" };            // pago de la tienda u otro cobro de la cuenta
+    const pagoId = m[1];
+    if (pay.status !== "approved") {
+      return { estado: ["rejected", "cancelled"].includes(pay.status) ? "rechazado" : "pendiente", ref: pagoId };
+    }
+
+    const pagoRef = db.collection(COL_PAGO).doc(pagoId);
+    const contador = db.doc("metadata/pedidos_retiro");
+    const mpId = String(pay.id);
+    return db.runTransaction(async (t) => {
+      const [pagoSnap, cont] = await Promise.all([t.get(pagoRef), t.get(contador)]);
+      if (!pagoSnap.exists) {
+        logger.error(`Pedí y retirá: pago aprobado ${mpId} sin pedido pendiente (${pagoId}). Revisar a mano.`);
+        return { estado: "desconocido", ref: pagoId };
+      }
+      const g = pagoSnap.data();
+      if (g.pedidoNumero) {
+        if (g.mp_payment_id !== mpId) logger.error(`Pedí y retirá: ${g.pedidoNumero} tiene un segundo pago aprobado (${mpId}). Hay que devolverlo desde Mercado Pago.`);
+        return { estado: "pagado", ref: pagoId, numero: g.pedidoNumero };
+      }
+      if (pay.currency_id !== "ARS" || Number(pay.transaction_amount) + 0.01 < Number(g.total)) {
+        logger.error(`Pedí y retirá: el pago ${mpId} (${pay.transaction_amount} ${pay.currency_id}) no cubre el pedido ${pagoId} (${g.total}).`);
+        t.update(pagoRef, { estado: "monto_invalido", mp_payment_id: mpId });
+        return { estado: "monto_invalido", ref: pagoId };
+      }
+
+      const n = (cont.exists ? cont.data().ultimo || 0 : 0) + 1;
+      const numero = `R-${String(n).padStart(4, "0")}`;
+      const ahoraTs = admin.firestore.Timestamp.now();
+      t.set(contador, { ultimo: n }, { merge: true });
+      t.set(db.collection("pedidos_retiro").doc(g.pedidoId), {
+        numero, numeroInt: n,
+        modo: "real", simulado: false, prueba: !!g.prueba,
+        estado: "recibido",
+        cliente: g.cliente, items: g.items, total: g.total,
+        retiro: { fecha: g.retiro.fecha, hora: g.retiro.hora, ts: admin.firestore.Timestamp.fromMillis(instanteAR(g.retiro.fecha, g.retiro.hora)) },
+        metodoPago: "mercadopago",
+        pagado: true, pagoSimulado: false,
+        mp_payment_id: mpId,
+        pago_detalles: {
+          metodo: pay.payment_method_id || null, tipo: pay.payment_type_id || null,
+          monto: pay.transaction_amount, fecha_aprobado: pay.date_approved || null,
+        },
+        nota: g.nota || "",
+        imprimir: false,
+        historial: [{ estado: "recibido", en: ahoraTs, por: "cliente" }],
+        creado: admin.firestore.FieldValue.serverTimestamp(),
+      });
+      t.update(pagoRef, { estado: "pagado", pedidoNumero: numero, mp_payment_id: mpId, pagadoEn: admin.firestore.FieldValue.serverTimestamp() });
+      logger.info(`Pedí y retirá: pedido ${numero} creado con el pago ${mpId}.`);
+      return { estado: "pagado", ref: pagoId, numero };
+    });
+  }
+
+  const crearPedidoRetiro = onCall({ region: "us-central1", secrets: [mpAccessToken] }, async (req) => {
     const auth = req.auth;
     if (!auth) throw new HttpsError("unauthenticated", "Tenés que iniciar sesión.");
     const data = req.data || {};
@@ -221,6 +368,12 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
     }
 
     const nota = String(data.nota || "").trim().slice(0, 200);
+
+    // Modo real + Mercado Pago: primero se cobra; el pedido se crea al confirmarse el pago
+    if (metodoPago === "mercadopago" && !simulado) {
+      return iniciarPagoMP({ ref, cliente, items, total, fecha, hora, nota, prueba: cfg.acceso !== "todos", ahora });
+    }
+
     // Los simulados llevan su propio contador para no gastar números reales
     const contador = db.doc(simulado ? "metadata/pedidos_retiro_sim" : "metadata/pedidos_retiro");
 
@@ -241,6 +394,7 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
         total,
         retiro: { fecha, hora, ts: admin.firestore.Timestamp.fromMillis(instanteAR(fecha, hora)) },
         metodoPago,
+        // Acá solo llega Mercado Pago en modo simulación (en real el pedido lo crea confirmarPago)
         pagado: metodoPago === "mercadopago",
         pagoSimulado: metodoPago === "mercadopago",
         nota,
@@ -252,6 +406,64 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
     });
 
     return { id: ref.id, numero: resultado.numero, repetido: resultado.repetido, simulado, items, total, cliente: { nombre: cliente.nombre, whatsapp } };
+  });
+
+  // Aviso de Mercado Pago (notification_url de la preferencia). No confía en lo que
+  // llega: toma solo el id y consulta el pago con la credencial de la cuenta.
+  const webhookRetiroMP = onRequest({ region: "us-central1", secrets: [mpAccessToken] }, async (req, res) => {
+    const tipo = req.query.topic || req.query.type || req.body?.type;
+    const id = String(req.query["data.id"] || req.query.id || req.body?.data?.id || "");
+    if (tipo !== "payment" || !/^\d{1,30}$/.test(id)) return res.status(200).send("OK");
+    try {
+      const r = await confirmarPago(id);
+      logger.info(`Webhook retiro: pago ${id} → ${r.estado}${r.numero ? " " + r.numero : ""}`);
+      res.status(200).send("OK");
+    } catch (e) {
+      // Pago inexistente (p. ej. la prueba del panel de MP): no tiene sentido que reintente
+      if (e?.status === 404) return res.status(200).send("OK");
+      logger.error(`Webhook retiro: error con el pago ${id}:`, e);
+      res.status(500).send("Error");   // Mercado Pago reintenta; confirmarPago es idempotente
+    }
+  });
+
+  // La página la llama cuando el cliente vuelve de Mercado Pago: confirma el pago
+  // (por si el webhook todavía no llegó) y devuelve el pedido para mostrarlo.
+  const estadoPagoRetiro = onCall({ region: "us-central1", secrets: [mpAccessToken] }, async (req) => {
+    const auth = req.auth;
+    if (!auth) throw new HttpsError("unauthenticated", "Tenés que iniciar sesión.");
+    const pagoId = String(req.data?.ref || "");
+    if (!/^[a-f0-9]{32}$/.test(pagoId)) throw new HttpsError("invalid-argument", "Pago inválido.");
+    const pagoRef = db.collection(COL_PAGO).doc(pagoId);
+    let snap = await pagoRef.get();
+    if (!snap.exists || snap.data().uid !== auth.uid) throw new HttpsError("not-found", "No encontramos ese pago.");
+
+    let estado = "pendiente";
+    if (!snap.data().pedidoNumero) {
+      try {
+        const paymentId = String(req.data?.paymentId || "");
+        let r = null;
+        if (/^\d{1,30}$/.test(paymentId)) r = await confirmarPago(paymentId);
+        if (!r || r.ref !== pagoId || r.estado !== "pagado") {
+          // Sin id (o no era de este pedido): buscar los pagos de esta referencia
+          const busqueda = await new Payment(clienteMP()).search({ options: { external_reference: PREFIJO_REF + pagoId } });
+          const pagos = busqueda?.results || [];
+          const aprobado = pagos.find((x) => x.status === "approved");
+          if (aprobado) r = await confirmarPago(aprobado.id);
+          else if (pagos.length && pagos.every((x) => ["rejected", "cancelled"].includes(x.status))) r = { estado: "rechazado", ref: pagoId };
+        }
+        if (r?.ref === pagoId && r.estado !== "pagado") estado = r.estado;
+      } catch (e) {
+        logger.warn(`estadoPagoRetiro: no se pudo consultar el pago de ${pagoId}:`, e?.message || e);
+      }
+      snap = await pagoRef.get();
+    }
+    const g = snap.data();
+    if (!g.pedidoNumero) return { estado: g.estado === "monto_invalido" ? "monto_invalido" : estado };
+    return {
+      estado: "pagado", numero: g.pedidoNumero, items: g.items, total: g.total,
+      retiro: g.retiro, nota: g.nota || "",
+      cliente: { nombre: g.cliente?.nombre || "", whatsapp: g.cliente?.whatsapp || "" },
+    };
   });
 
   const etiquetaAsunto = (p) => (p.simulado ? "[Simulación] " : p.prueba ? "[Prueba] " : "");
@@ -294,7 +506,7 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
     async (event) => {
       const p = event.data?.data();
       if (!p) return;
-      const pago = p.metodoPago === "alRetirar" ? `💵 Cobrar ${pesos(p.total)} al retirar` : (p.pagoSimulado ? "💳 Mercado Pago (simulado)" : "💳 Pagado");
+      const pago = p.metodoPago === "alRetirar" ? `💵 Cobrar ${pesos(p.total)} al retirar` : (p.pagoSimulado ? "💳 Mercado Pago (simulado)" : "💳 Pagado con Mercado Pago");
 
       // Mail al local (en simulación a MAIL_PRUEBAS). Va aparte: si falla, igual sigue.
       if (!p.mailLocalEn) {
@@ -347,6 +559,7 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
         if (p.estado === "cancelado" && !p.mailCanceladoEn) {
           const intro = `Hola <strong>${escHtml(p.cliente?.nombre || "")}</strong>, tu pedido <strong>${p.numero}</strong> para ${textoDia(p.retiro.fecha)} a las ${p.retiro.hora} fue cancelado.` +
             (p.motivoCancelacion ? `<br><br><em>${escHtml(p.motivoCancelacion)}</em>` : "") +
+            (p.mp_payment_id ? `<br><br>Te vamos a devolver los <strong>${pesos(p.total)}</strong> que pagaste por Mercado Pago.` : "") +
             `<br><br>Si tenés alguna duda, escribinos.`;
           await enviarMail(p, `Pedido ${p.numero} cancelado`,
             mailHtml({ titulo: "Pedido cancelado", intro, pedido: p }));
@@ -358,8 +571,8 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
     }
   );
 
-  return { crearPedidoRetiro, onPedidoRetiroCreated, onPedidoRetiroUpdated };
+  return { crearPedidoRetiro, estadoPagoRetiro, webhookRetiroMP, onPedidoRetiroCreated, onPedidoRetiroUpdated };
 };
 
 // Para tests
-module.exports._puro = { mezclarConfig, validarHorario, hoyAR, instanteAR, textoDia };
+module.exports._puro = { mezclarConfig, validarHorario, hoyAR, instanteAR, textoDia, idPago, isoAR };
