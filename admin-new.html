@@ -1131,6 +1131,7 @@
             <div class="nav-label">Pedí y retirá</div>
             <ul>
                 <li><a href="#retiros"><span class="icon">🕑</span> Pedidos</a></li>
+                <li><a href="#retiros-platos"><span class="icon">🍽️</span> Platos</a></li>
                 <li><a href="#retiros-config"><span class="icon">⚙️</span> Configuración</a></li>
             </ul>
 
@@ -3132,6 +3133,15 @@
             <div id="rt-pedidos-app"></div>
         </section>
 
+        <section id="retiros-platos" class="section-content">
+            <div class="rt-cab">
+                <h3>Platos para retirar</h3>
+                <div class="rt-sp"></div>
+                <a class="rt-link" href="https://corcegacafe.com.ar/pediyretira" target="_blank" rel="noopener">Ver la carta para retirar ↗</a>
+            </div>
+            <div id="rt-platos-app"></div>
+        </section>
+
         <section id="retiros-config" class="section-content">
             <div class="rt-cab"><h3>Configuración de retiros</h3></div>
             <div id="rt-config-app"></div>
@@ -3568,7 +3578,7 @@
         window.qrAdmin = qrAdmin;
         import * as usuariosAdmin from './js/usuarios/admin-usuarios.js?v=1';
         window.usuariosAdmin = usuariosAdmin;
-        import * as retiroAdmin from './js/retiro/admin-retiro.js?v=8';
+        import * as retiroAdmin from './js/retiro/admin-retiro.js?v=9';
         window.retiroAdmin = retiroAdmin;
         import * as inicioAdmin from './js/sitio/admin-inicio.js?v=11';
         window.inicioAdmin = inicioAdmin;
@@ -3729,6 +3739,7 @@
             if (target === 'socios') loadSociosAnalytics();
             if (target === 'qrs') window.qrAdmin.loadQrsTable();
             if (target === 'retiros') window.retiroAdmin.abrirPedidos();
+            if (target === 'retiros-platos') window.retiroAdmin.abrirPlatos();
             if (target === 'retiros-config') window.retiroAdmin.abrirConfig();
             if (target === 'sitio-inicio') window.inicioAdmin.abrir();
         }

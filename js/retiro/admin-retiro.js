@@ -1,6 +1,7 @@
 // Admin · Pedí y retirá
-// Dos secciones nativas del admin: #retiros (pedidos del día por horario) y
-// #retiros-config (modo, acceso, pagos, horarios, platos y clientes de confianza).
+// Tres secciones nativas del admin: #retiros (pedidos del día por horario),
+// #retiros-platos (qué platos se pueden pedir, aunque no se vean en la carta) y
+// #retiros-config (modo, acceso, pagos, horarios y clientes de confianza).
 // Los avisos usan alert(), que el admin convierte en avisos flotantes.
 import { db, auth } from '../firebase-config.js';
 import {
@@ -57,7 +58,7 @@ const VISTAS = {
     cancelados: { txt: 'Cancelados', filtro: (p) => ['cancelado', 'no_vino'].includes(p.estado), vacio: 'No hay pedidos cancelados.' },
 };
 let hoyVisto = fechaPedidos;   // para notar el cambio de día con el panel abierto
-let iniciadoPedidos = false, iniciadoConfig = false, cfgCargada = null;
+let iniciadoPedidos = false, iniciadoConfig = false, iniciadoPlatos = false, cfgCargada = null;
 
 // ═══ Config (se usa en las dos secciones) ═══════════════════════════════════
 function cargarConfig() {
@@ -412,16 +413,6 @@ function montarConfig() {
     </div>
 
     <div class="card rt-card">
-        <h4>Platos para retirar</h4>
-        <p class="rt-desc">Marcá qué platos de la carta se pueden pedir para retirar. Se guarda al tocar el interruptor.</p>
-        <div class="rt-herramientas">
-            <input type="search" id="rt-buscar-plato" placeholder="Buscar plato…" aria-label="Buscar plato">
-            <span class="rt-contador" id="rt-contador-platos"></span>
-        </div>
-        <div id="rt-lista-platos"><p class="rt-vacio">Cargando platos…</p></div>
-    </div>
-
-    <div class="card rt-card">
         <h4>Clientes de confianza</h4>
         <p class="rt-desc">Pueden elegir <strong>pago al retirar</strong> cuando está en "Solo de confianza". Si alguien no pasa a buscar un pedido, se lo sacás.</p>
         <div id="rt-lista-confianza"><p class="rt-vacio">Cargando…</p></div>
@@ -430,7 +421,7 @@ function montarConfig() {
         </div>
         <div id="rt-resultados-clientes"></div>
     </div>`;
-    bindConfig(); bindPlatos(); bindConfianza();
+    bindConfig(); bindConfianza();
 }
 
 function renderConfig() {
@@ -603,11 +594,27 @@ async function borrarSimulados(docs) {
     if (docs.length) alert(`🧹 Se borraron ${docs.length} pedido${docs.length === 1 ? '' : 's'} simulado${docs.length === 1 ? '' : 's'}`);
 }
 
-// ── Platos ──
+// ═══ PLATOS ═════════════════════════════════════════════════════════════════
+// Se listan todos los platos de la carta, también los que no se ven en ella
+// (activo: false): se pueden vender solo para retirar.
+function montarPlatos() {
+    $('rt-platos-app').innerHTML = `
+    <div class="card rt-card">
+        <h4>Platos para retirar</h4>
+        <p class="rt-desc">Marcá qué platos se pueden pedir para retirar. Podés prender también los que no se ven en la carta. Se guarda al tocar el interruptor.</p>
+        <div class="rt-herramientas">
+            <input type="search" id="rt-buscar-plato" placeholder="Buscar plato…" aria-label="Buscar plato">
+            <span class="rt-contador" id="rt-contador-platos"></span>
+        </div>
+        <div id="rt-lista-platos"><p class="rt-vacio">Cargando platos…</p></div>
+    </div>`;
+    bindPlatos();
+}
+
 async function cargarPlatos() {
     const [s, p] = await Promise.all([getDocs(collection(db, 'carta_secciones')), getDocs(collection(db, 'carta_platos'))]);
     secciones = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
-    platos = p.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.activo !== false).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
+    platos = p.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
 }
 
 function renderPlatos() {
@@ -627,7 +634,7 @@ function renderPlatos() {
                 ${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : '<div class="rt-sin-foto"></div>'}
                 <div class="rt-txt">
                     <div class="rt-nom">${esc(p.nombre)}</div>
-                    <div class="rt-sub">${p.precio == null ? '<span class="rt-badge rt-b-prueba">Sin precio: no se muestra</span>' : pesos(p.precio)}</div>
+                    <div class="rt-sub">${p.precio == null ? '<span class="rt-badge rt-b-prueba">Sin precio: no se muestra</span>' : pesos(p.precio)}${p.activo === false ? ' <span class="rt-badge rt-b-retirado">No se ve en la carta</span>' : ''}</div>
                 </div>
                 ${switchHTML('', `Habilitar ${p.nombre} para retirar`, `data-plato="${p.id}" ${p.paraRetirar ? 'checked' : ''}`)}
             </div>`;
@@ -644,7 +651,7 @@ function bindPlatos() {
         try {
             await updateDoc(doc(db, 'carta_platos', p.id), { paraRetirar: valor });
             p.paraRetirar = valor;
-            renderSugerencia();
+            if (iniciadoConfig) renderSugerencia();
             alert(`${p.nombre}: ${valor ? 'disponible' : 'ya no disponible'} para retirar`);
         } catch (e) {
             console.error(e);
@@ -742,6 +749,18 @@ export function detenerPedidos() {
     desuscribir = null;
 }
 
+export async function abrirPlatos() {
+    if (!iniciadoPlatos) { iniciadoPlatos = true; montarPlatos(); }
+    try {
+        await cargarPlatos();
+    } catch (e) {
+        console.error(e);
+        alert('❌ No se pudieron cargar los platos. Recargá la página.');
+    }
+    renderPlatos();
+    if (iniciadoConfig) renderSugerencia();
+}
+
 export async function abrirConfig() {
     if (iniciadoConfig) return;
     iniciadoConfig = true;
@@ -754,5 +773,5 @@ export async function abrirConfig() {
         fallas.forEach(f => console.error(f.reason));
         alert('❌ No se pudo cargar toda la configuración de retiros. Recargá la página.');
     }
-    renderConfig(); renderPlatos(); renderConfianza(); renderTagModo();
+    renderConfig(); renderConfianza(); renderTagModo();
 }

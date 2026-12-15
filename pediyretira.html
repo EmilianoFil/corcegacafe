@@ -732,7 +732,8 @@ async function cargarCarta() {
         .filter(s => s.activa !== false)
         .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
     platos = snapPlatos.docs.map(d => ({ id: d.id, ...d.data() }))
-        .filter(p => p.activo !== false && p.precio != null)
+        // Aunque no se vea en la carta (activo: false), si está para retirar se vende acá
+        .filter(p => p.precio != null)
         .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
     favCounts = {};
     snapStats?.forEach(d => { favCounts[d.id] = d.data().favCount ?? 0; });

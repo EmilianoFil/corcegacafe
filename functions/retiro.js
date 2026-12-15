@@ -180,7 +180,8 @@ module.exports = function crearFuncionesRetiro({ db, sendZeptoMail, zeptoToken, 
     const items = [];
     for (const s of snaps) {
       const p = s.exists ? s.data() : null;
-      if (!p || p.activo === false || p.paraRetirar !== true || typeof p.precio !== "number") {
+      // Vale aunque el plato no se vea en la carta (activo: false): lo que manda es paraRetirar
+      if (!p || p.paraRetirar !== true || typeof p.precio !== "number") {
         throw new HttpsError("failed-precondition", `${p?.nombre || "Un producto"} ya no está disponible para retirar.`);
       }
       items.push({ platoId: s.id, nombre: p.nombre, precio: p.precio, qty: cantidades.get(s.id) });
