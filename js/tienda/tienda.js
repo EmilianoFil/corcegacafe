@@ -195,6 +195,8 @@ function renderCategories() {
 // mismo archivo, pero desde el CDN y guardado en caché. Si eso falla, vuelve a la
 // URL original. Al abrir se baja solo la primera foto de cada tarjeta; las otras
 // del carrusel se bajan cuando la persona toca o desliza esa tarjeta.
+// Con ?w= la función la entrega en WebP a 480 u 800 px; el navegador elige según la
+// pantalla (srcset + sizes, que acompaña al ancho de las tarjetas de .products-grid).
 const RX_FOTO_STORAGE = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/[^/]+\/o\/(productos%2F[\w.%-]+)\?/;
 function fotoRapida(url) {
     const m = RX_FOTO_STORAGE.exec(url || '');
@@ -205,21 +207,29 @@ function fotoRapida(url) {
 const PRIMERAS_PRIORITARIAS = 2; // tarjetas de arriba de todo: se piden primero
 let tarjetasArmadas = 0;
 
+const TAMANIO_TARJETA = '(max-width: 600px) calc(100vw - 80px), 340px';
+
 function atributosFoto(url, esPrimera, prioritaria) {
     const rapida = fotoRapida(url);
-    const volver = rapida !== url ? ` data-orig="${url}" onerror="window._fotoOriginal(this)"` : '';
-    if (!esPrimera) return `data-src="${rapida}"${volver}`;
     const prioridad = prioritaria ? 'fetchpriority="high"' : 'loading="lazy"';
-    return `src="${rapida}" ${prioridad}${volver}`;
+    if (rapida === url) return esPrimera ? `src="${url}" ${prioridad}` : `data-src="${url}"`;
+    const volver = ` data-orig="${url}" onerror="window._fotoOriginal(this)" sizes="${TAMANIO_TARJETA}"`;
+    const src = `${rapida}?w=800`;
+    const srcset = `${rapida}?w=480 480w, ${rapida}?w=800 800w`;
+    if (!esPrimera) return `data-src="${src}" data-srcset="${srcset}"${volver}`;
+    return `srcset="${srcset}" src="${src}" ${prioridad}${volver}`;
 }
 window._fotoOriginal = (img) => {
     if (!img.dataset.orig || img.src === img.dataset.orig) return;
+    img.removeAttribute('srcset');
     img.src = img.dataset.orig;
 };
 function cargarFotosDe(carousel) {
     carousel?.querySelectorAll('img[data-src]').forEach(img => {
+        if (img.dataset.srcset) img.srcset = img.dataset.srcset;
         img.src = img.dataset.src;
         img.removeAttribute('data-src');
+        img.removeAttribute('data-srcset');
     });
 }
 
