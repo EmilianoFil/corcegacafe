@@ -373,8 +373,13 @@ function ponerNumero(id, n) {
 
 // Órdenes de la tienda pagadas o en preparación (un conteo: casi no consume lecturas)
 async function contarOrdenes() {
-    const s = await getCountFromServer(query(collection(db, 'ordenes'), where('estado', 'in', ['pagado', 'en_preparacion'])));
+    // El menú cuenta pagadas + en preparación; el flotante solo las pagadas que nadie tomó todavía
+    const [s, nuevas] = await Promise.all([
+        getCountFromServer(query(collection(db, 'ordenes'), where('estado', 'in', ['pagado', 'en_preparacion']))),
+        getCountFromServer(query(collection(db, 'ordenes'), where('estado', '==', 'pagado'))),
+    ]);
     pendientes.ordenes = s.data().count;
+    flot.ordenes = nuevas.data().count;
     ponerNumero('tienda-ordenes', pendientes.ordenes);
     pintarTareas();
     pintarFlotante();
@@ -603,9 +608,9 @@ function armarBarraCelular() {
 
 /* ══ 7. Flotante de pendientes ════════════════════════════════════════ */
 // Pastilla fija que se ve en todas las secciones mientras haya retiros abiertos u
-// órdenes de la tienda para preparar. Se arrastra (recuerda dónde quedó), se achica
+// órdenes de la tienda pagadas que nadie empezó (las "en preparación" ya no cuentan). Se arrastra (recuerda dónde quedó), se achica
 // a un círculo con el número y suena cuando entra un pedido (se puede silenciar).
-const flot = { el: null, retiros: [], plegado: leer('v3-flot-plegado') === '1', mudo: leer('v3-flot-mudo') === '1' };
+const flot = { el: null, retiros: [], ordenes: 0, plegado: leer('v3-flot-plegado') === '1', mudo: leer('v3-flot-mudo') === '1' };
 const ALERTA_MIN = 10;   // minutos antes del retiro en que se pone en alerta
 
 // El navegador solo deja sonar después de un toque o tecla en la página
@@ -642,7 +647,7 @@ function textoFalta(min) {
 function pintarFlotante() {
     const el = flot.el;
     if (!el) return;
-    const ordenes = pendientes.ordenes || 0;
+    const ordenes = flot.ordenes;   // órdenes pagadas sin empezar
     const total = flot.retiros.length + ordenes;
     el.hidden = !total;
     if (!total) return;
@@ -673,8 +678,8 @@ function pintarFlotante() {
     if (ordenes) {
         filas.push(`<button type="button" class="v3-flot-fila" data-ir="tienda-ordenes">
             <span class="v3-flot-lbl">Tienda online</span>
-            <span class="v3-flot-val">${ordenes}<small>${ordenes === 1 ? 'orden' : 'órdenes'}</small></span>
-            <span class="v3-flot-sub">Para preparar</span>
+            <span class="v3-flot-val">${ordenes}<small>${ordenes === 1 ? 'orden nueva' : 'órdenes nuevas'}</small></span>
+            <span class="v3-flot-sub">${ordenes === 1 ? 'Pagada, sin empezar' : 'Pagadas, sin empezar'}</span>
         </button>`);
     }
     $('.v3-flot-cuerpo', el).innerHTML = filas.join('');
