@@ -339,6 +339,13 @@
             "functionId": "sitemapXml",
             "region": "us-central1"
           }
+        },
+        {
+          "source": "/img/**",
+          "function": {
+            "functionId": "imagenProducto",
+            "region": "us-central1"
+          }
         }
       ],
       "headers": [

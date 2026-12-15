@@ -64,7 +64,36 @@ function initPromoPopup() {
     overlay.addEventListener('click', (e) => { if (e.target === overlay) closePromo('click_afuera'); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && overlay.classList.contains('open')) closePromo('esc'); });
 
-    setTimeout(openPromo, 1500);
+    programarApertura(openPromo);
+}
+
+// Cuándo aparece: no apenas se entra (Clarity mostró que lo primero que hacía casi
+// todo el mundo era cerrarlo, y encima tapaba la tienda mientras cargaba). Sale cuando
+// la persona ya miró un poco: bajó una pantalla y media, o pasaron 25 segundos.
+// Si en ese momento tiene abierto el carrito o un producto, espera a que lo cierre.
+const SCROLL_PANTALLAS = 1.5;
+const ESPERA_MS = 25000;
+
+function hayAlgoAbierto() {
+    if (document.getElementById('cart-drawer')?.classList.contains('active')) return true;
+    return ['product-modal', 'variant-picker-modal', 'combo-picker-modal']
+        .some(id => { const el = document.getElementById(id); return el && el.style.display && el.style.display !== 'none'; });
+}
+
+function programarApertura(abrir) {
+    let hecho = false;
+    let reloj;
+    const intentar = () => {
+        if (hecho) return;
+        if (hayAlgoAbierto()) { clearTimeout(reloj); reloj = setTimeout(intentar, 4000); return; }
+        hecho = true;
+        clearTimeout(reloj);
+        removeEventListener('scroll', alBajar);
+        abrir();
+    };
+    const alBajar = () => { if (scrollY > innerHeight * SCROLL_PANTALLAS) intentar(); };
+    addEventListener('scroll', alBajar, { passive: true });
+    reloj = setTimeout(intentar, ESPERA_MS);
 }
 
 // Esperamos el primer chequeo de auth antes de decidir si mostramos el popup,

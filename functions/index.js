@@ -3269,6 +3269,9 @@ exports.sitemapXml = seo.sitemapXml;
 exports.paginaProducto = seo.paginaProducto;
 exports.paginaMenu = seo.paginaMenu;
 
+// Fotos de producto desde el CDN de Hosting en vez de Storage directo (ver functions/imagenes.js)
+exports.imagenProducto = require("./imagenes").imagenProducto;
+
 // Contador de shares — las reglas de Firestore exigen login para escribir en
 // carta_plato_stats, pero compartir no requiere login: se incrementa server-side
 exports.contarShare = onRequest({ region: "us-central1" }, (req, res) => {

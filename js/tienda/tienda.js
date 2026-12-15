@@ -190,8 +190,42 @@ function renderCategories() {
     }
 }
 
+// ── Fotos rápidas ────────────────────────────────────────────────────────────
+// Las fotos de productos de Storage se piden por /img/... (functions/imagenes.js):
+// mismo archivo, pero desde el CDN y guardado en caché. Si eso falla, vuelve a la
+// URL original. Al abrir se baja solo la primera foto de cada tarjeta; las otras
+// del carrusel se bajan cuando la persona toca o desliza esa tarjeta.
+const RX_FOTO_STORAGE = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/[^/]+\/o\/(productos%2F[\w.%-]+)\?/;
+function fotoRapida(url) {
+    const m = RX_FOTO_STORAGE.exec(url || '');
+    // Solo donde existe la ruta /img (el sitio publicado o un canal de prueba de Hosting)
+    const sitio = /^(corcegacafe\.com\.ar|corcega-web(--[a-z0-9-]+)?\.web\.app)$/.test(location.hostname);
+    return m && sitio ? `/img/${decodeURIComponent(m[1])}` : url;
+}
+const PRIMERAS_PRIORITARIAS = 2; // tarjetas de arriba de todo: se piden primero
+let tarjetasArmadas = 0;
+
+function atributosFoto(url, esPrimera, prioritaria) {
+    const rapida = fotoRapida(url);
+    const volver = rapida !== url ? ` data-orig="${url}" onerror="window._fotoOriginal(this)"` : '';
+    if (!esPrimera) return `data-src="${rapida}"${volver}`;
+    const prioridad = prioritaria ? 'fetchpriority="high"' : 'loading="lazy"';
+    return `src="${rapida}" ${prioridad}${volver}`;
+}
+window._fotoOriginal = (img) => {
+    if (!img.dataset.orig || img.src === img.dataset.orig) return;
+    img.src = img.dataset.orig;
+};
+function cargarFotosDe(carousel) {
+    carousel?.querySelectorAll('img[data-src]').forEach(img => {
+        img.src = img.dataset.src;
+        img.removeAttribute('data-src');
+    });
+}
+
 // `zona` distingue las dos tarjetas de un producto destacado (arriba y en su categoría)
 function buildProductCard(p, index, zona = '') {
+    const prioritaria = tarjetasArmadas++ < PRIMERAS_PRIORITARIAS;
     let imagenes = [];
     if (p.imagenUrl) imagenes.push(p.imagenUrl);
     if (p.imagenes && Array.isArray(p.imagenes)) {
@@ -232,7 +266,7 @@ function buildProductCard(p, index, zona = '') {
                 ${isAgotado ? '<div class="badge-agotado">AGOTADO</div>' : ''}
                 <div class="card-carousel" id="carousel-${zona}${p.id}">
                     ${imagenes.map((img, i) => `
-                        <img src="${img}" loading="lazy" class="${i === 0 ? 'active' : ''}" alt="${p.nombre}" onload="this.classList.add('img-loaded'); if(${i===0}) this.closest('.product-img-container')?.classList.add('img-loaded');">
+                        <img ${atributosFoto(img, i === 0, prioritaria)} class="${i === 0 ? 'active' : ''}" alt="${p.nombre}" onload="this.classList.add('img-loaded'); if(${i===0}) this.closest('.product-img-container')?.classList.add('img-loaded');">
                     `).join('')}
                 </div>
                 ${imagenes.length > 1 ? `
@@ -263,6 +297,7 @@ function buildProductCard(p, index, zona = '') {
 function renderProducts() {
     if (!productsGrid) return;
     productsGrid.className = 'products-sections';
+    tarjetasArmadas = 0;
 
     const seccion = (id, titulo, prods, zona = '') => `
         <section class="cat-section" id="sec-${id}">
@@ -665,7 +700,10 @@ function setupSwipeOnCarousels() {
         let startY = 0;
         let swipeOccurred = false;
 
+        // Al primer toque (o al pasar el mouse) se bajan las otras fotos de esta tarjeta
+        carousel.addEventListener('mouseenter', () => cargarFotosDe(carousel), { once: true });
         carousel.addEventListener('touchstart', e => {
+            cargarFotosDe(carousel);
             startX = e.touches[0].clientX;
             startY = e.touches[0].clientY;
             swipeOccurred = false;
@@ -700,6 +738,7 @@ function blockOnce(e) {
 window.moveGridCarousel = function(id, delta) {
     const container = document.getElementById(`carousel-${id}`);
     if (!container) return;
+    cargarFotosDe(container);
     const imgs = container.querySelectorAll('img');
     let activeIdx = Array.from(imgs).findIndex(img => img.classList.contains('active'));
 

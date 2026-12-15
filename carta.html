@@ -702,6 +702,54 @@
         .btn-hd:active { background: rgba(0,0,0,0.7); }
         .btn-hd.loaded { border-color: var(--coral); color: var(--coral); }
 
+        /* ── Esqueleto mientras carga (en vez de "Cargando carta...") ── */
+        .solo-lector {
+            position: absolute; width: 1px; height: 1px; overflow: hidden;
+            clip: rect(0 0 0 0); white-space: nowrap;
+        }
+        .esqueleto { padding: 24px 0 8px; }
+        .esq-titulo { width: 46%; height: 26px; margin-bottom: 18px; border-radius: 8px; }
+        .esq-card {
+            display: flex; gap: 14px; height: 110px; margin-bottom: 12px;
+            background: var(--white); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+        }
+        .esq-info { flex: 1; padding: 18px 0 18px 16px; display: flex; flex-direction: column; gap: 10px; }
+        .esq-linea { height: 11px; border-radius: 6px; }
+        .esq-foto { width: 110px; flex-shrink: 0; }
+        .esq-brillo {
+            background: linear-gradient(90deg, #efeae1 0%, #f8f5ef 50%, #efeae1 100%);
+            background-size: 200% 100%;
+            animation: esq-brillo 1.3s ease-in-out infinite;
+        }
+        @keyframes esq-brillo { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+        @media (prefers-reduced-motion: reduce) { .esq-brillo { animation: none; } }
+
+        /* ── Foto del plato en grande ── */
+        .modal-fotos img { cursor: zoom-in; }
+        .visor-foto {
+            position: fixed; inset: 0; z-index: 1100;
+            background: rgba(0,0,0,0.94);
+            display: flex; align-items: center; justify-content: center;
+            touch-action: none;
+        }
+        .visor-foto[hidden] { display: none; }
+        .visor-foto img { max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+        .visor-cerrar, .visor-nav {
+            position: absolute; border: none; cursor: pointer; color: white;
+            background: rgba(255,255,255,0.14); border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            touch-action: manipulation;
+        }
+        .visor-cerrar { top: calc(14px + env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; font-size: 1.1rem; }
+        .visor-nav { top: 50%; transform: translateY(-50%); width: 44px; height: 44px; font-size: 1.5rem; }
+        .visor-nav.prev { left: 10px; }
+        .visor-nav.next { right: 10px; }
+        .visor-nav[hidden] { display: none; }
+        .visor-contador {
+            position: absolute; bottom: calc(18px + env(safe-area-inset-bottom)); left: 0; right: 0;
+            text-align: center; color: rgba(255,255,255,0.75); font-size: 0.8rem; letter-spacing: 1px;
+        }
+
         /* ── Estados ── */
         #loader, .empty-state {
             text-align: center;
@@ -796,7 +844,15 @@
 </div>
 
 <main id="main-content">
-    <div id="loader">Cargando carta...</div>
+    <div id="loader" class="solo-lector" role="status">Cargando carta...</div>
+    <div id="esqueleto-carta" class="esqueleto" aria-hidden="true">
+        <div class="esq-titulo esq-brillo"></div>
+        <div class="esq-card"><div class="esq-info"><div class="esq-linea esq-brillo" style="width:62%"></div><div class="esq-linea esq-brillo" style="width:88%"></div><div class="esq-linea esq-brillo" style="width:30%"></div></div><div class="esq-foto esq-brillo"></div></div>
+        <div class="esq-card"><div class="esq-info"><div class="esq-linea esq-brillo" style="width:48%"></div><div class="esq-linea esq-brillo" style="width:80%"></div><div class="esq-linea esq-brillo" style="width:26%"></div></div><div class="esq-foto esq-brillo"></div></div>
+        <div class="esq-card"><div class="esq-info"><div class="esq-linea esq-brillo" style="width:70%"></div><div class="esq-linea esq-brillo" style="width:84%"></div><div class="esq-linea esq-brillo" style="width:32%"></div></div><div class="esq-foto esq-brillo"></div></div>
+        <div class="esq-card"><div class="esq-info"><div class="esq-linea esq-brillo" style="width:55%"></div><div class="esq-linea esq-brillo" style="width:76%"></div><div class="esq-linea esq-brillo" style="width:28%"></div></div><div class="esq-foto esq-brillo"></div></div>
+        <div class="esq-card"><div class="esq-info"><div class="esq-linea esq-brillo" style="width:64%"></div><div class="esq-linea esq-brillo" style="width:86%"></div><div class="esq-linea esq-brillo" style="width:24%"></div></div><div class="esq-foto esq-brillo"></div></div>
+    </div>
     <noscript><p style="text-align:center;padding:20px;">La carta con fotos necesita JavaScript. <a href="/menu">Ver la carta en texto, con precios</a>.</p></noscript>
 </main>
 
@@ -817,6 +873,15 @@
             <div id="modal-social"></div>
         </div>
     </div>
+</div>
+
+<!-- Foto del plato en grande (se abre tocando la foto de la ficha) -->
+<div class="visor-foto" id="visor-foto" hidden role="dialog" aria-modal="true" aria-label="Foto del plato">
+    <img id="visor-img" alt="">
+    <button type="button" class="visor-nav prev" id="visor-prev" aria-label="Foto anterior">‹</button>
+    <button type="button" class="visor-nav next" id="visor-next" aria-label="Foto siguiente">›</button>
+    <button type="button" class="visor-cerrar" id="visor-cerrar" aria-label="Cerrar">✕</button>
+    <div class="visor-contador" id="visor-contador"></div>
 </div>
 
 <!-- Modal WiFi -->
@@ -1014,6 +1079,14 @@
         ]);
     }
 
+    // Si la carta no carga (o todavía no hay secciones), se saca el esqueleto y se muestra el aviso
+    function mostrarAvisoCarga(html) {
+        document.getElementById('esqueleto-carta')?.remove();
+        const loader = document.getElementById('loader');
+        loader.classList.remove('solo-lector');
+        loader.innerHTML = html;
+    }
+
     async function init(intento = 1) {
         if (_cargando) return;
         _cargando = true;
@@ -1035,7 +1108,7 @@
                 .filter(p => p.activo !== false);
 
             if (!secciones.length) {
-                document.getElementById('loader').textContent = tr('prepPronto');
+                mostrarAvisoCarga(tr('prepPronto'));
                 return;
             }
 
@@ -1065,9 +1138,9 @@
                 return;
             }
             console.error(err);
-            document.getElementById('loader').innerHTML =
+            mostrarAvisoCarga(
                 tr('tardando') +
-                `<button onclick="location.reload()" style="margin-top:14px;padding:10px 22px;border:none;border-radius:10px;background:var(--coral);color:white;font-family:inherit;font-weight:700;font-size:0.75rem;letter-spacing:1px;text-transform:uppercase;cursor:pointer;">${tr('reintentar')}</button>`;
+                `<button onclick="location.reload()" style="margin-top:14px;padding:10px 22px;border:none;border-radius:10px;background:var(--coral);color:white;font-family:inherit;font-weight:700;font-size:0.75rem;letter-spacing:1px;text-transform:uppercase;cursor:pointer;">${tr('reintentar')}</button>`);
         }
     }
 
@@ -1451,6 +1524,65 @@
     document.getElementById('modal-fotos').addEventListener('touchend',   e => {
         const diff = tx - e.changedTouches[0].clientX;
         if (Math.abs(diff) > 40) navFoto(diff > 0 ? 1 : -1);
+    });
+
+    // ── Foto en grande ───────────────────────────────────────────────────────
+    // Tocar la foto de la ficha la abre a pantalla completa (primero la mediana, que ya
+    // está bajada, y enseguida la HD). Se pasa deslizando o con las flechas; se cierra con
+    // la ✕, tocando afuera, deslizando para abajo o con Esc.
+    const visor    = document.getElementById('visor-foto');
+    const visorImg = document.getElementById('visor-img');
+
+    function mostrarEnVisor() {
+        const f = _fotosModal[fotoIdx];
+        if (!f) return;
+        const mediana = fotoMedium(f), hd = fotoFull(f);
+        visorImg.src = mediana;
+        visorImg.alt = document.getElementById('modal-nombre').textContent;
+        if (hd && hd !== mediana) {
+            const idx = fotoIdx, tmp = new Image();
+            tmp.onload = () => { if (fotoIdx === idx && !visor.hidden) visorImg.src = hd; };
+            tmp.src = hd;
+        }
+        const varias = _fotosModal.length > 1;
+        document.getElementById('visor-prev').hidden = !varias;
+        document.getElementById('visor-next').hidden = !varias;
+        document.getElementById('visor-contador').textContent = varias ? `${fotoIdx + 1} / ${_fotosModal.length}` : '';
+    }
+    function abrirVisor() {
+        if (!_fotosModal.length) return;
+        visor.hidden = false;
+        mostrarEnVisor();
+        document.getElementById('visor-cerrar').focus({ preventScroll: true });
+        if (typeof gtag === 'function') gtag('event', 'ver_foto_grande', { plato: _platoAbiertoId });
+        window.clarity?.('event', 'ver_foto_grande');
+    }
+    function cerrarVisor() {
+        visor.hidden = true;
+        visorImg.removeAttribute('src');
+    }
+    const moverVisor = (dir) => { navFoto(dir); mostrarEnVisor(); };
+
+    document.getElementById('modal-fotos').addEventListener('click', e => {
+        if (e.target.tagName === 'IMG') abrirVisor();
+    });
+    document.getElementById('visor-cerrar').addEventListener('click', cerrarVisor);
+    document.getElementById('visor-prev').addEventListener('click', () => moverVisor(-1));
+    document.getElementById('visor-next').addEventListener('click', () => moverVisor(1));
+    visor.addEventListener('click', e => { if (e.target === visor) cerrarVisor(); });
+    document.addEventListener('keydown', e => {
+        if (visor.hidden) return;
+        if (e.key === 'Escape') cerrarVisor();
+        else if (e.key === 'ArrowRight' && _fotosModal.length > 1) moverVisor(1);
+        else if (e.key === 'ArrowLeft'  && _fotosModal.length > 1) moverVisor(-1);
+    });
+    let vx = 0, vy = 0;
+    visor.addEventListener('touchstart', e => { vx = e.touches[0].clientX; vy = e.touches[0].clientY; }, { passive: true });
+    visor.addEventListener('touchend', e => {
+        const dx = e.changedTouches[0].clientX - vx;
+        const dy = e.changedTouches[0].clientY - vy;
+        if (dy > 90 && Math.abs(dy) > Math.abs(dx)) cerrarVisor();
+        else if (Math.abs(dx) > 40 && _fotosModal.length > 1) moverVisor(dx < 0 ? 1 : -1);
     });
 
     init();
