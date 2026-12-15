@@ -15,7 +15,7 @@
  */
 import { db } from './firebase-config.js';
 import {
-    collection, query, where, getDocs, getCountFromServer, Timestamp,
+    collection, query, where, getDocs, getCountFromServer, onSnapshot, Timestamp,
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 const $ = (sel, raiz = document) => raiz.querySelector(sel);
@@ -276,7 +276,7 @@ function armarBuscador() {
 
 /* ══ 4. Inicio: números del día + "Para hacer hoy" ════════════════════ */
 const pesos = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
-const pendientes = { ordenes: null, reviews: null, carritos: null };
+const pendientes = { ordenes: null, reviews: null, carritos: null, retiros: 0 };
 let ultimaCarga = 0;
 
 function armarInicio() {
@@ -335,6 +335,7 @@ function pintarTareas() {
     const ver = (sel) => () => document.getElementById(sel)?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     const tareas = [
         pendientes.ordenes && { ico: 'box', txt: `${pendientes.ordenes} ${pendientes.ordenes === 1 ? 'orden para preparar' : 'órdenes para preparar'}`, btn: 'Ver órdenes', fn: () => ir('tienda-ordenes') },
+        pendientes.retiros && { ico: 'box', txt: `${pendientes.retiros} ${pendientes.retiros === 1 ? 'pedido para retirar abierto' : 'pedidos para retirar abiertos'}`, btn: 'Ver pedidos', fn: () => ir('retiros') },
         cumples && { ico: 'cake', txt: `${cumples} ${cumples === 1 ? 'socio cumple' : 'socios cumplen'} años esta semana`, btn: 'Ver quiénes', fn: ver('birthday-list') },
         riesgo && { ico: 'alerta', txt: `${riesgo >= 5 ? '5 o más socios habituales' : `${riesgo} ${riesgo === 1 ? 'socio habitual' : 'socios habituales'}`} no ${riesgo === 1 ? 'viene' : 'vienen'} hace +30 días`, btn: 'Ver quiénes', fn: ver('churn-list') },
         pendientes.reviews && { ico: 'star', txt: `${pendientes.reviews} ${pendientes.reviews === 1 ? 'reseña para responder' : 'reseñas para responder'}`, btn: 'Responder', fn: () => ir('reviews') },
@@ -409,6 +410,21 @@ async function cargarPendientes() {
     ponerNumero('reviews', pendientes.reviews);
     ponerNumero('tienda-carrito-abandonado', pendientes.carritos);
     pintarTareas();
+}
+
+// Pedí y retirá: pedidos abiertos (recibidos o listos) de hoy en adelante, EN VIVO porque
+// son para dentro de un rato. Son pocos documentos; los simulados no cuentan.
+let escuchandoRetiros = false;
+function escucharRetiros() {
+    if (escuchandoRetiros) return;
+    escuchandoRetiros = true;
+    onSnapshot(query(collection(db, 'pedidos_retiro'), where('estado', 'in', ['recibido', 'listo'])), (snap) => {
+        const d = new Date();
+        const hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        pendientes.retiros = snap.docs.map(x => x.data()).filter(p => !p.simulado && (p.retiro?.fecha || '') >= hoy).length;
+        ponerNumero('retiros', pendientes.retiros);
+        pintarTareas();
+    }, (e) => { escuchandoRetiros = false; console.warn('[v3] retiros', e.message); });
 }
 
 // Espera a que el panel verifique la sesión antes de leer datos
@@ -552,4 +568,5 @@ document.querySelectorAll('.section-content').forEach(s =>
     }).observe(s, { attributes: true, attributeFilter: ['class'] }));
 marcarActivo();
 cuandoHayaSesion(cargarPendientes);
+cuandoHayaSesion(escucharRetiros);
 setInterval(() => { if (document.visibilityState === 'visible') cuandoHayaSesion(cargarPendientes); }, 5 * 60 * 1000);
