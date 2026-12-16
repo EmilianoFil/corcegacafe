@@ -72,7 +72,8 @@
     .portada-logo img { width: 160px; height: auto; flex: none; object-fit: contain; }
 
     .info { padding: 18px 0 8px; }
-    .info h1 { font-size: 1.75rem; font-weight: 800; letter-spacing: -.4px; color: var(--ink); }
+    .info h1 { font-family: 'Syncopate', sans-serif; font-size: 1.3rem; font-weight: 700; letter-spacing: 1px; line-height: 1.25; color: var(--ink); }
+    .info h1 .sep { font-weight: 400; opacity: .45; margin: 0 .15em; }
     .info .linea { display: flex; align-items: center; gap: 6px; font-size: .9rem; color: #444; margin-top: 6px; }
     .info .linea svg { width: 16px; height: 16px; flex-shrink: 0; }
     .info-acciones { display: flex; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
@@ -294,7 +295,7 @@
         .cajon { max-width: none; height: auto; max-height: 94vh; border-radius: 20px 20px 0 0; animation-name: subir; }
         .portada { height: 190px; }
         .portada img:nth-child(n+4) { display: none; }
-        .info h1 { font-size: 1.45rem; }
+        .info h1 { font-size: 1.02rem; letter-spacing: .5px; }
         .estado-local { min-width: 0; flex: 1; }
         .logo { font-size: .8rem; letter-spacing: 2px; white-space: nowrap; }
         .top-row { gap: 6px; }
@@ -439,7 +440,7 @@
     </div>
 
     <section class="info">
-        <h1>Córcega Café</h1>
+        <h1>Córcega <span class="sep" aria-hidden="true">|</span> Take away</h1>
         <p class="linea">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
             Av. Donato Álvarez 309, Caballito
