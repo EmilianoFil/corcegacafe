@@ -46,7 +46,9 @@
         border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px);
     }
     .top-row { height: var(--header-h); display: flex; align-items: center; gap: 10px; }
-    .logo { font-family: 'Syncopate', sans-serif; font-weight: 700; font-size: .95rem; letter-spacing: 3px; color: var(--dark); flex: 1; min-width: 0; }
+    .logo { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+    .logo .caballo { width: 26px; height: auto; }
+    .logo .marca { width: 100px; height: auto; }
     .badge-prueba {
         font-family: 'Syncopate', sans-serif; font-size: .5rem; letter-spacing: 1.5px; text-transform: uppercase;
         color: var(--coral); border: 1px solid var(--coral); padding: 3px 7px; border-radius: 20px; white-space: nowrap;
@@ -71,9 +73,8 @@
     .portada-logo { flex: 1; display: grid; place-items: center; background: var(--dark); }
     .portada-logo img { width: 160px; height: auto; flex: none; object-fit: contain; }
 
-    .info { padding: 18px 0 8px; }
-    .info h1 { font-family: 'Syncopate', sans-serif; font-size: 1.3rem; font-weight: 700; letter-spacing: 1px; line-height: 1.25; color: var(--ink); }
-    .info h1 .sep { font-weight: 400; opacity: .45; margin: 0 .15em; }
+    .info { padding: 24px 0 8px; }
+    .info h1 { font-family: 'Syncopate', sans-serif; font-size: 1.5rem; font-weight: 700; letter-spacing: 1px; line-height: 1.25; color: var(--ink); }
     .info .linea { display: flex; align-items: center; gap: 6px; font-size: .9rem; color: #444; margin-top: 6px; }
     .info .linea svg { width: 16px; height: 16px; flex-shrink: 0; }
     .info-acciones { display: flex; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
@@ -295,9 +296,11 @@
         .cajon { max-width: none; height: auto; max-height: 94vh; border-radius: 20px 20px 0 0; animation-name: subir; }
         .portada { height: 190px; }
         .portada img:nth-child(n+4) { display: none; }
-        .info h1 { font-size: 1.02rem; letter-spacing: .5px; }
+        .info h1 { font-size: 1.25rem; }
         .estado-local { min-width: 0; flex: 1; }
-        .logo { font-size: .8rem; letter-spacing: 2px; white-space: nowrap; }
+        .logo { gap: 6px; }
+        .logo .caballo { width: 22px; }
+        .logo .marca { width: 84px; }
         .top-row { gap: 6px; }
         .btn-texto { padding: 8px 4px; }
     }
@@ -422,7 +425,7 @@
 
 <header class="top">
     <div class="wrap top-row">
-        <div class="logo">CÓRCEGA</div>
+        <div class="logo"><img class="caballo" src="css/img/Corcega_Logo_Azul.png" alt="" width="26" height="30"><img class="marca" src="css/img/Corcega_Logo_Letras_Azul.png" alt="Córcega Café" width="100" height="29"></div>
         <span class="badge-prueba" id="badge-prueba">Prueba</span>
         <button class="btn-texto" id="btn-mis-pedidos" hidden>Mis pedidos</button>
         <button class="btn-texto" id="btn-usuario">Entrar</button>
@@ -440,7 +443,7 @@
     </div>
 
     <section class="info">
-        <h1>Córcega <span class="sep" aria-hidden="true">|</span> Take away</h1>
+        <h1>Take away</h1>
         <p class="linea">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
             Av. Donato Álvarez 309, Caballito
@@ -449,7 +452,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
             <span id="texto-horario">Horario de retiro…</span>
         </p>
-        <div class="info-acciones">
+        <div class="info-acciones" id="info-acciones" hidden>
             <div class="estado-local" id="estado-local">
                 <div class="t" id="estado-t">Cargando…</div>
                 <div class="s" id="estado-s">&nbsp;</div>
@@ -459,7 +462,7 @@
             <span class="ico" aria-hidden="true">☕</span>
             <div class="tx">
                 <b id="banner-t">Pedí desde acá y pasá a buscarlo sin hacer fila</b>
-                <span id="banner-s">Elegí el horario y lo tenemos listo para cuando llegues.</span>
+                <span id="banner-s" hidden></span>
             </div>
         </div>
     </section>
@@ -769,18 +772,23 @@ function renderPortada() {
 }
 
 function renderEstadoLocal() {
-    $('texto-horario').textContent = `Retiros: ${textoHorario()}`;
+    const horario = textoHorario();
+    $('texto-horario').textContent = horario.charAt(0).toUpperCase() + horario.slice(1);
     const caja = $('estado-local');
     caja.classList.remove('abierto');
+    // La caja de estado solo aparece cuando hay algo fuera de lo normal (hoy no se puede retirar)
+    $('info-acciones').hidden = true;
     if (!config.activo) {
         $('estado-t').textContent = 'Pedidos en pausa';
         $('estado-s').textContent = 'Volvé a intentar más tarde';
         $('banner').classList.add('pausa');
         $('banner-t').textContent = 'Por ahora no estamos tomando pedidos';
         $('banner-s').textContent = config.mensajePausa || CONFIG_DEFAULT.mensajePausa;
+        $('banner-s').hidden = false;
         return;
     }
     const dias = diasDisponibles();
+    $('info-acciones').hidden = dias.length > 0 && dias[0].etiqueta === 'Hoy';
     if (!dias.length) {
         $('estado-t').textContent = 'Sin horarios por ahora';
         $('estado-s').textContent = 'Podés mirar la carta';
@@ -1113,7 +1121,16 @@ function diasDisponibles() {
 }
 
 function textoHorario() {
-    const dias = config.horario.dias.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => DIAS_CORTOS[d]).join(', ');
+    // Agrupa días seguidos: "mar a dom" en vez de "mar, mié, jue, vie, sáb, dom"
+    const pos = d => (d + 6) % 7; // lunes primero
+    const orden = [...new Set(config.horario.dias)].sort((a, b) => pos(a) - pos(b));
+    const tramos = [];
+    orden.forEach(d => {
+        const ult = tramos[tramos.length - 1];
+        if (ult && pos(d) === pos(ult[ult.length - 1]) + 1) ult.push(d); else tramos.push([d]);
+    });
+    const dias = orden.length === 7 ? 'todos los días' : tramos.map(t =>
+        t.length >= 3 ? `${DIAS_CORTOS[t[0]]} a ${DIAS_CORTOS[t[t.length - 1]]}` : t.map(d => DIAS_CORTOS[d]).join(' y ')).join(', ');
     return `${dias} de ${config.horario.desde} a ${config.horario.hasta}`;
 }
 
