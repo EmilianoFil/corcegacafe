@@ -88,7 +88,7 @@ exports.paginaProducto = onRequest(OPCIONES, async (req, res) => {
   const desc = recortar(sinHtml(p.descripcion || p.descripcion_larga || nombre), 140) + " — Pedí online en Córcega Café, Caballito.";
   const imagenes = [p.imagenUrl, ...(Array.isArray(p.imagenes) ? p.imagenes : [])].filter((x) => typeof x === "string" && x);
   const imagen = imagenes[0] || IMAGEN_DEFAULT;
-  const titulo = `${nombre} | Córcega Café`;
+  const titulo = `${nombre} | Córcega Café, Caballito`;
   const hayStock = p.stockIlimitado === true || !(typeof p.stock === "number" && p.stock <= 0);
   const activo = p.activo !== false;
 
@@ -162,13 +162,25 @@ const ETIQUETAS = {
 exports.paginaMenu = onRequest(OPCIONES, async (req, res) => {
   let secciones = [];
   let platos = [];
+  let productos = [];
   try {
-    const [s, p] = await Promise.all([
+    const [s, p, t] = await Promise.all([
       db().collection("carta_secciones").orderBy("orden").get(),
       db().collection("carta_platos").orderBy("orden").get(),
+      // La tienda va al final, con links a cada producto: así las páginas de producto
+      // tienen un link interno desde una página que llega escrita (la tienda se arma con JS)
+      db().collection("productos").where("activo", "==", true).get().catch((e) => {
+        logger.error("paginaMenu productos:", e);
+        return { docs: [] };
+      }),
     ]);
     secciones = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => x.activa !== false);
     platos = p.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => x.activo !== false);
+    // Mismo orden que la tienda (js/tienda/orden-productos.js)
+    const posicion = (x) => (Number.isFinite(x.orden) ? x.orden : Number.MAX_SAFE_INTEGER);
+    const creado = (x) => x.creadoEn?.toMillis?.() || 0;
+    productos = t.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => posicion(a) - posicion(b) || creado(b) - creado(a));
   } catch (e) {
     logger.error("paginaMenu:", e);
     res.redirect(302, "/carta");
@@ -215,7 +227,19 @@ exports.paginaMenu = onRequest(OPCIONES, async (req, res) => {
       </ul>
     </section>`).join("");
 
-  const desc = "Carta completa de Córcega Café con precios: café de especialidad, brunch, pastelería, sándwiches y opciones sin TACC y veganas. Av. Donato Álvarez 309, Caballito. Martes a domingo de 8 a 20 hs.";
+  const tienda = productos.length ? `
+    <section>
+      <h2>Tienda: tortas, pastelería de encargo y café</h2>
+      <p class="intro">Se compran online y se retiran en el local.</p>
+      <ul>${productos.map((p) => `
+        <li>
+          <div class="fila"><h3><a href="/producto?id=${encodeURIComponent(p.id)}">${esc(String(p.nombre || "").trim())}</a></h3>${p.precio != null ? `<span class="precio">${esc(pesos(p.precio))}</span>` : ""}</div>
+          ${p.descripcion ? `<p>${esc(recortar(sinHtml(p.descripcion), 160))}</p>` : ""}
+        </li>`).join("")}
+      </ul>
+    </section>` : "";
+
+  const desc = "Carta completa de Córcega Café con precios: café de especialidad, brunch, pastelería, sándwiches, opciones veganas y productos sin TACC envasados. Pet friendly. Av. Donato Álvarez 309, Caballito.";
 
   res.set("Content-Type", "text/html; charset=utf-8");
   res.set("Cache-Control", CACHE);
@@ -258,6 +282,8 @@ ${jsonLd(menuLd)}
   li { padding: 12px 0; border-bottom: 1px dashed var(--border); }
   .fila { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; }
   h3 { font-size: 1rem; margin: 0; font-weight: 700; }
+  h3 a { color: inherit; }
+  .intro { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
   .precio { font-weight: 700; white-space: nowrap; }
   li p { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
   .tags { font-size: .78rem !important; color: var(--dark) !important; font-weight: 600; }
@@ -271,10 +297,10 @@ ${jsonLd(menuLd)}
   <header>
     <a href="/" aria-label="Inicio de Córcega Café"><img src="/css/img/Corcega_Logo_Original.png" alt="Córcega Café" width="64" height="64"></a>
     <h1>Carta de Córcega Café</h1>
-    <p class="datos">Café de especialidad en Av. Donato Álvarez 309, Caballito, Buenos Aires · Martes a domingo de 8 a 20 hs · Precios en pesos argentinos</p>
+    <p class="datos">Café de especialidad en Av. Donato Álvarez 309, Caballito, Buenos Aires · Martes a domingo de 8 a 20 hs · Pet friendly: los perros pueden entrar · Productos sin TACC envasados · Precios en pesos argentinos</p>
     <a class="boton" href="/carta">Ver la carta con fotos</a>
   </header>
-  <main>${lista}
+  <main>${lista}${tienda}
   </main>
   <footer>
     <p>Para pedir con anticipación y pasar a retirar: <a href="/pediyretira">Pedí y retirá</a> · Tortas y pastelería de encargo: <a href="/tienda">Tienda online</a> · <a href="/registro">Club de cafecitos</a></p>
@@ -287,7 +313,7 @@ ${jsonLd(menuLd)}
 // Sitemap: se arma en cada pedido (cacheado), así siempre refleja la tienda actual
 exports.sitemapXml = onRequest(OPCIONES, async (req, res) => {
   const fijas = [
-    ["/", "1.0"], ["/carta", "0.9"], ["/menu", "0.9"], ["/tienda", "0.9"], ["/registro", "0.6"],
+    ["/", "1.0"], ["/carta", "0.9"], ["/menu", "0.9"], ["/tienda", "0.9"], ["/pediyretira", "0.8"], ["/registro", "0.6"],
   ].map(([u, pr]) => `  <url><loc>${BASE}${u}</loc><changefreq>weekly</changefreq><priority>${pr}</priority></url>`);
 
   let productos = [];
