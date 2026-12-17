@@ -4501,6 +4501,14 @@
             ta.addEventListener('change', () => { if (/data:image\//i.test(ta.value)) procesarHtmlMail(ta.value); });
         }
 
+        // Traduce el error del servidor de correo a algo entendible
+        function motivoFalloMail(errores) {
+            const msg = (errores && errores[0] && errores[0].error) || '';
+            if (/sending limit exceeded/i.test(msg)) return 'Gmail llegó a su límite de envíos del día (~500). Se libera unas 24 h después del envío grande.';
+            if (/too many login attempts/i.test(msg)) return 'Gmail frenó los envíos por demasiados intentos seguidos. Probá más tarde.';
+            return msg || 'motivo desconocido';
+        }
+
         // Valida lo que hace falta para enviar según el tipo; devuelve el error o null
         function datosCampanaActual() {
             const tipo = getTipoMail();
@@ -4763,8 +4771,11 @@
                     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
                     body: JSON.stringify({ ...datos, dnisPrueba: [dni], campanaId })
                 });
-                if (res.ok) alert("✅ ¡Mail de prueba enviado correctamente!");
-                else {
+                if (res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    if (data.exitosos > 0) alert("✅ ¡Mail de prueba enviado correctamente!");
+                    else alert(`❌ La prueba no se pudo enviar.\n\n${motivoFalloMail(data.errores)}`);
+                } else {
                     const err = await res.json().catch(() => ({}));
                     alert(`❌ Error al enviar prueba: ${err.error || 'verificá los datos.'}`);
                 }
@@ -4849,7 +4860,8 @@
                     });
                     loadCampanasHistory();
 
-                    alert(`✅ ¡Campaña finalizada!\n\nExitosos: ${data.exitosos}\nYa la tenían: ${data.yaEnviados || 0}\nFallidos: ${data.fallidos}`);
+                    alert(`${data.fallidos ? '⚠️' : '✅'} ¡Campaña finalizada!\n\nExitosos: ${data.exitosos}\nYa la tenían: ${data.yaEnviados || 0}\nFallidos: ${data.fallidos}` +
+                        (data.fallidos ? `\n\nMotivo: ${motivoFalloMail(data.errores)}\nLos que fallaron no quedan marcados: relanzando esta misma campaña les llega solo a ellos.` : ''));
                 } else {
                     const errorData = await res.json();
                     alert(`❌ Error: ${errorData.error || "Hubo un problema con la campaña masiva."}`);
