@@ -4392,7 +4392,7 @@
             const html = document.getElementById('mail-html').value;
             // Simula el pie que agrega el servidor (functions/index.js → _armarHtmlCampanaLibre)
             const pie = '<p style="text-align:center;padding:16px 24px 32px;margin:0;font-family:Arial,sans-serif;font-size:11px;line-height:17px;color:#8a8a8a;">Recibís este correo por ser cliente de Córcega Café.<br>Si no querés recibir más promociones o novedades por este medio, podés <u>gestionar tus preferencias acá</u>.</p>';
-            const conPie = /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, pie + '</body>') : html + pie;
+            const conPie = /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, pie + '<\/body>') : html + pie; // cierre escapado a propósito: no dejar la etiqueta literal dentro del script
             document.getElementById('mail-html-preview').srcdoc = html.trim() ? conPie :
                 '<p style="font-family:sans-serif;color:#999;text-align:center;margin-top:80px;">Elegí un archivo .html para ver la vista previa</p>';
         }

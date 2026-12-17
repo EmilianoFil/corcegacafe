@@ -53,9 +53,11 @@ function inyectar(html, archivo, v) {
     if (archivo === 'admin-new.html') {
         html = html.replace('<html lang="es">', `<html lang="es" data-skin="${v.skin}">`);
         html = html.replace('</head>', css('css/admin-motion.css') + css(v.admin) + '</head>');
-        html = html.replace('</body>',
+        // Antes del ÚLTIMO </body>: un "</body>" dentro de un script del admin no debe recibir la inyección
+        const finBody = html.lastIndexOf('</body>');
+        html = html.slice(0, finBody) +
             `<script src="js/admin-motion.js?v=${version}" defer></script>` +
-            (v.js ? `<script type="module" src="${v.js}?v=${version}"></script>` : '') + '</body>');
+            (v.js ? `<script type="module" src="${v.js}?v=${version}"></script>` : '') + html.slice(finBody);
     } else if (archivo === 'login.html') {
         html = html.replace('</head>', css('css/admin-motion.css') + css(v.login) + '</head>');
         if (v.tituloLogin) {
