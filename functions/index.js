@@ -987,8 +987,19 @@ function _arreglarEmojisGmail(html) {
   return out;
 }
 
+// Pide modo claro a los clientes que lo respetan (Mail de iPhone/Mac, Outlook, etc.).
+// La app de Gmail lo ignora: para ella el diseño tiene que traer sus propios trucos.
+function _pedirModoClaro(html) {
+  if (/name\s*=\s*["']color-scheme["']/i.test(html)) return html;
+  const metas = '<meta name="color-scheme" content="light only">' +
+    '<meta name="supported-color-schemes" content="light only">' +
+    '<style>:root{color-scheme:light only;supported-color-schemes:light only;}</style>';
+  if (/<head\b[^>]*>/i.test(html)) return html.replace(/<head\b[^>]*>/i, (h) => h + metas);
+  return metas + html;
+}
+
 function _armarHtmlCampanaLibre(html, { unsubscribeUrl, pixelUrl, urlSeguimiento }) {
-  let out = _arreglarEmojisGmail(html);
+  let out = _pedirModoClaro(_arreglarEmojisGmail(html));
   if (urlSeguimiento) {
     out = out.replace(/(<a\b[^>]*?\bhref\s*=\s*)(["'])(https?:\/\/[^"']+)\2/gi,
       (m, antes, comilla, url) => `${antes}${comilla}${urlSeguimiento(url.replace(/&amp;/g, "&"))}${comilla}`);
