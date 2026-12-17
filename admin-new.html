@@ -4468,6 +4468,10 @@
             if (/src\s*=\s*["']?data:/i.test(html)) {
                 return setHtmlStatus(`Quedan imágenes embebidas sin subir ❌`, 'var(--error)');
             }
+            const locales = contarFotosLocales(html);
+            if (locales) {
+                return setHtmlStatus(`❌ ${locales} foto(s) apuntan a una compu (ej. file:///C:/...) y llegarían rotas. Cargá el archivo que trae las fotos adentro.`, 'var(--error)');
+            }
             const partes = [`Listo ✅ ${kb} KB`];
             if (subidas) partes.push(subidas === 1 ? '1 imagen subida' : `${subidas} imágenes subidas`);
             if (kb > MAIL_HTML_MAX_KB) {
@@ -4509,6 +4513,9 @@
             return msg || 'motivo desconocido';
         }
 
+        // <img> cuyo src no es una dirección de internet (file:///C:/..., rutas relativas): llegarían rotas
+        const contarFotosLocales = (html) => (html.match(/<img\b[^>]*\bsrc\s*=\s*(?:"(?!https?:\/\/|data:)|'(?!https?:\/\/|data:)|(?!["']|https?:\/\/|data:))/gi) || []).length;
+
         // Valida lo que hace falta para enviar según el tipo; devuelve el error o null
         function datosCampanaActual() {
             const tipo = getTipoMail();
@@ -4523,6 +4530,7 @@
             if (!datos.asunto) error = 'Falta el asunto.';
             else if (tipo === 'html' && !datos.html.trim()) error = 'Falta el HTML del newsletter.';
             else if (tipo === 'html' && /src\s*=\s*["']?data:/i.test(datos.html)) error = 'El HTML todavía tiene imágenes embebidas sin subir.';
+            else if (tipo === 'html' && contarFotosLocales(datos.html)) error = `El HTML tiene ${contarFotosLocales(datos.html)} foto(s) que están en una compu y no en internet: llegarían rotas. Cargá el archivo que trae las fotos metidas adentro.`;
             else if (tipo !== 'html' && !datos.imagenUrl) error = 'Falta la imagen del flyer.';
             return { datos, error };
         }

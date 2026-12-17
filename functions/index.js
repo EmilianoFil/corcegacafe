@@ -1036,6 +1036,11 @@ exports.enviarMailCampana = onRequest(
         if (/src\s*=\s*["']?data:/i.test(html)) {
           return res.status(400).send({ error: "El HTML tiene imágenes embebidas (data:). Hay que subirlas antes de enviar." });
         }
+        // Imágenes que no están en internet (ej. file:///C:/Users/... o rutas relativas): llegarían rotas
+        const fotosLocales = (html.match(/<img\b[^>]*\bsrc\s*=\s*(?:"(?!https?:\/\/)|'(?!https?:\/\/)|(?!["']|https?:\/\/))/gi) || []);
+        if (fotosLocales.length) {
+          return res.status(400).send({ error: `El HTML tiene ${fotosLocales.length} imagen(es) que no están subidas a internet (por ejemplo, rutas de una compu). Volvé a cargar el archivo con las fotos metidas adentro.` });
+        }
       } else if (!asunto || !imagenUrl) {
         return res.status(400).send({ error: "Asunto e imagen son requeridos." });
       }
