@@ -963,8 +963,32 @@ exports.generarTraduccionesPlato = require('./traducciones').generarTraducciones
 // Campañas en modo "HTML completo": el diseño viene armado desde el admin (con su propio
 // logo y pie). Solo se le agrega lo obligatorio: link de baja, pixel de apertura y
 // seguimiento de clics en los links http(s).
+// Gmail reemplaza cada emoji por un <img>. Si el diseño trae una regla general
+// "img { display:block }", los emojis quedan cada uno en su renglón. Se saca el
+// display:block de esa regla y se pone en línea en las <img> del diseño.
+function _arreglarEmojisGmail(html) {
+  const reglaImg = /((?:^|[{};,>])\s*img\s*\{)([^}]*)\}/gi;
+  let tocado = false;
+  let out = html.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (m, abre, css, cierra) => {
+    const nuevo = css.replace(reglaImg, (r, sel, cuerpo) => {
+      if (!/display\s*:\s*block/i.test(cuerpo)) return r;
+      tocado = true;
+      return `${sel}${cuerpo.replace(/display\s*:\s*block\s*(!important)?\s*;?/gi, "")}}`;
+    });
+    return abre + nuevo + cierra;
+  });
+  if (!tocado) return html;
+  out = out.replace(/<img\b[^>]*>/gi, (tag) => {
+    const estilo = tag.match(/\bstyle\s*=\s*(["'])([\s\S]*?)\1/i);
+    if (!estilo) return tag.replace(/^<img\b/i, '<img style="display:block;"');
+    if (/display\s*:/i.test(estilo[2])) return tag;
+    return tag.replace(estilo[0], `style=${estilo[1]}display:block;${estilo[2]}${estilo[1]}`);
+  });
+  return out;
+}
+
 function _armarHtmlCampanaLibre(html, { unsubscribeUrl, pixelUrl, urlSeguimiento }) {
-  let out = html;
+  let out = _arreglarEmojisGmail(html);
   if (urlSeguimiento) {
     out = out.replace(/(<a\b[^>]*?\bhref\s*=\s*)(["'])(https?:\/\/[^"']+)\2/gi,
       (m, antes, comilla, url) => `${antes}${comilla}${urlSeguimiento(url.replace(/&amp;/g, "&"))}${comilla}`);
