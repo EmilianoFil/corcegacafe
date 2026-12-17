@@ -2810,6 +2810,47 @@
                     </div>
 
                     <div class="input-group">
+                        <label>Tipo de mail</label>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; padding:10px 14px; border:1px solid var(--border); border-radius:12px; background:var(--white); margin:0;">
+                                <input type="radio" name="mail-tipo" value="flyer" checked onchange="cambiarTipoMail(this.value)"> Texto + flyer
+                            </label>
+                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; padding:10px 14px; border:1px solid var(--border); border-radius:12px; background:var(--white); margin:0;">
+                                <input type="radio" name="mail-tipo" value="html" onchange="cambiarTipoMail(this.value)"> HTML completo (newsletter)
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Modo HTML completo: el diseño trae su propio logo y pie; solo se agrega el link de baja -->
+                    <div id="mail-modo-html" style="display:none;">
+                        <div class="input-group">
+                            <label>Newsletter en HTML</label>
+                            <div style="display:flex; gap:15px; align-items:center; flex-wrap:wrap; background:var(--primary-light); padding:20px; border-radius:16px; border:2px dashed var(--primary);">
+                                <input type="file" id="mail-html-file" accept=".html,.htm,text/html" style="display:none;" onchange="handleHtmlUpload(this)">
+                                <button type="button" class="btn-primary" id="btn-select-html"
+                                    onclick="document.getElementById('mail-html-file').click()"
+                                    style="background: var(--secondary); margin-bottom: 0;">📁 Elegir archivo .html</button>
+                                <p id="mail-html-status" style="font-size:0.85rem; color:var(--text-muted); margin:0; flex:1; min-width:200px;">No se eligió archivo</p>
+                            </div>
+                            <p style="font-size:0.8rem; color:var(--text-muted); margin:10px 0 0;">
+                                Se manda tal cual: no se le agrega logo ni "Gracias por ser parte del Club". Solo se suma al final, en letra chica, el link para darse de baja.
+                                Las imágenes metidas dentro del archivo se suben solas y se achican.
+                            </p>
+                        </div>
+                        <details style="margin-bottom:20px;">
+                            <summary style="cursor:pointer; font-size:0.85rem; color:var(--secondary); font-weight:600;">Ver o pegar el código</summary>
+                            <textarea id="mail-html" rows="10" spellcheck="false" placeholder="Pegá acá el HTML completo del mail..."
+                                style="margin-top:10px; resize:vertical; background:var(--white); border:1px solid var(--border); padding:12px; border-radius:12px; width:100%; font-family:ui-monospace, Menlo, monospace; font-size:12px;"></textarea>
+                        </details>
+                        <div class="input-group">
+                            <label>Vista previa</label>
+                            <iframe id="mail-html-preview" sandbox="allow-same-origin" title="Vista previa del newsletter"
+                                style="width:100%; height:640px; border:1px solid var(--border); border-radius:12px; background:#fff;"></iframe>
+                        </div>
+                    </div>
+
+                    <div id="mail-modo-flyer">
+                    <div class="input-group">
                         <label>Cuerpo del Mensaje (Texto arriba de la imagen)</label>
                         <textarea id="mail-cuerpo" rows="6" placeholder="Escribe el mensaje aquí..."
                             style="resize: vertical; background: var(--white); border: 1px solid var(--border); padding: 15px; border-radius: 12px; width: 100%; font-family: 'Inter', sans-serif; font-size: 1rem;"></textarea>
@@ -2837,6 +2878,7 @@
                             </div>
                         </div>
                         <input type="hidden" id="mail-imagen">
+                    </div>
                     </div>
 
                     <div
@@ -4327,6 +4369,156 @@
             }
         };
 
+        // ─── CAMPAÑAS EN HTML COMPLETO ─────────────────────────────────
+        const MAIL_HTML_MAX_KB = 95; // Gmail corta los mails de más de ~102 KB ("Ver mensaje completo")
+
+        const getTipoMail = () => document.querySelector('input[name="mail-tipo"]:checked')?.value || 'flyer';
+
+        window.cambiarTipoMail = (tipo) => {
+            const radio = document.querySelector(`input[name="mail-tipo"][value="${tipo}"]`);
+            if (radio) radio.checked = true;
+            document.getElementById('mail-modo-html').style.display = tipo === 'html' ? 'block' : 'none';
+            document.getElementById('mail-modo-flyer').style.display = tipo === 'html' ? 'none' : 'block';
+            if (tipo === 'html') actualizarPreviewHtml();
+        };
+
+        const setHtmlStatus = (texto, color = 'var(--text-muted)') => {
+            const el = document.getElementById('mail-html-status');
+            el.innerText = texto;
+            el.style.color = color;
+        };
+
+        function actualizarPreviewHtml() {
+            const html = document.getElementById('mail-html').value;
+            // Simula el pie que agrega el servidor (functions/index.js → _armarHtmlCampanaLibre)
+            const pie = '<p style="text-align:center;padding:16px 24px 32px;margin:0;font-family:Arial,sans-serif;font-size:11px;line-height:17px;color:#8a8a8a;">Recibís este correo por ser cliente de Córcega Café.<br>Si no querés recibir más promociones o novedades por este medio, podés <u>gestionar tus preferencias acá</u>.</p>';
+            const conPie = /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, pie + '</body>') : html + pie;
+            document.getElementById('mail-html-preview').srcdoc = html.trim() ? conPie :
+                '<p style="font-family:sans-serif;color:#999;text-align:center;margin-top:80px;">Elegí un archivo .html para ver la vista previa</p>';
+        }
+
+        // Achica una imagen (máx. el doble del ancho con que se muestra, tope 1200 px).
+        // Mantiene PNG si tiene transparencia; si no, JPEG. Los GIF se suben tal cual (pueden ser animados).
+        async function achicarImagenMail(blob, anchoMostrado) {
+            if (blob.type === 'image/gif') return { blob, ext: 'gif' };
+            const bmp = await createImageBitmap(blob);
+            const tope = Math.min(1200, anchoMostrado ? anchoMostrado * 2 : 1200);
+            const escala = Math.min(1, tope / bmp.width);
+            const w = Math.round(bmp.width * escala), h = Math.round(bmp.height * escala);
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(bmp, 0, 0, w, h);
+            let transparente = false;
+            if (blob.type !== 'image/jpeg') {
+                const px = ctx.getImageData(0, 0, w, h).data;
+                for (let i = 3; i < px.length; i += 4) { if (px[i] < 250) { transparente = true; break; } }
+            }
+            const tipo = transparente ? 'image/png' : 'image/jpeg';
+            const salida = await new Promise(r => canvas.toBlob(r, tipo, 0.82));
+            // Si achicar no ayudó (ej. PNG chico), queda el original
+            if (salida.size >= blob.size && escala === 1) return { blob, ext: (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg') };
+            return { blob: salida, ext: transparente ? 'png' : 'jpg' };
+        }
+
+        // Sube a Storage las imágenes metidas dentro del HTML (data:image/...) y las reemplaza por su URL
+        async function subirImagenesEmbebidas(html) {
+            const anchos = new Map(); // dataURI → ancho mostrado más grande
+            for (const tag of html.match(/<img\b[^>]*>/gi) || []) {
+                const src = (tag.match(/\bsrc\s*=\s*(["'])(data:image\/[^"']+)\1/i) || [])[2];
+                if (!src) continue;
+                const w = parseInt((tag.match(/\bwidth\s*=\s*["']?(\d+)/i) || [])[1] || (tag.match(/width\s*:\s*(\d+)px/i) || [])[1] || '0', 10);
+                anchos.set(src, Math.max(anchos.get(src) || 0, w));
+            }
+            let n = 0;
+            for (const [dataUri, ancho] of anchos) {
+                n++;
+                setHtmlStatus(`Subiendo imagen ${n} de ${anchos.size}... ⏳`, 'var(--primary)');
+                const original = await (await fetch(dataUri)).blob();
+                const { blob, ext } = await achicarImagenMail(original, ancho);
+                const storageRef = ref(storage, `campanas/html_${Date.now()}_${n}.${ext}`);
+                await uploadBytes(storageRef, blob, { contentType: blob.type || `image/${ext}` });
+                const url = (await getDownloadURL(storageRef)).replace(/&/g, '&amp;');
+                html = html.split(dataUri).join(url);
+            }
+            return { html, subidas: anchos.size };
+        }
+
+        async function procesarHtmlMail(html) {
+            const btn = document.getElementById('btn-select-html');
+            btn.disabled = true;
+            try {
+                let subidas = 0;
+                if (/data:image\//i.test(html)) ({ html, subidas } = await subirImagenesEmbebidas(html));
+                document.getElementById('mail-html').value = html;
+                actualizarPreviewHtml();
+                mostrarEstadoHtml(subidas);
+            } catch (err) {
+                console.error(err);
+                setHtmlStatus('Error al subir las imágenes ❌ ' + (err.message || ''), 'var(--error)');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function mostrarEstadoHtml(subidas = 0) {
+            const html = document.getElementById('mail-html').value;
+            if (!html.trim()) return setHtmlStatus('No se eligió archivo');
+            const kb = Math.round(new Blob([html]).size / 1024);
+            if (/src\s*=\s*["']?data:/i.test(html)) {
+                return setHtmlStatus(`Quedan imágenes embebidas sin subir ❌`, 'var(--error)');
+            }
+            const partes = [`Listo ✅ ${kb} KB`];
+            if (subidas) partes.push(subidas === 1 ? '1 imagen subida' : `${subidas} imágenes subidas`);
+            if (kb > MAIL_HTML_MAX_KB) {
+                partes.push(`⚠️ pasa los ${MAIL_HTML_MAX_KB} KB: Gmail va a cortar el mail`);
+                return setHtmlStatus(partes.join(' · '), 'var(--warning, #b7791f)');
+            }
+            setHtmlStatus(partes.join(' · '), 'var(--success)');
+        }
+
+        window.handleHtmlUpload = async (input) => {
+            const file = input.files[0];
+            input.value = '';
+            if (!file) return;
+            setHtmlStatus('Leyendo archivo... ⏳', 'var(--primary)');
+            const html = await file.text();
+            // Si no hay asunto, se usa el <title> del archivo
+            const asuntoEl = document.getElementById('mail-asunto');
+            const titulo = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1];
+            if (!asuntoEl.value.trim() && titulo) {
+                const tmp = document.createElement('textarea');
+                tmp.innerHTML = titulo.trim();
+                asuntoEl.value = tmp.value;
+            }
+            await procesarHtmlMail(html);
+        };
+
+        {
+            const ta = document.getElementById('mail-html');
+            let t;
+            ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { actualizarPreviewHtml(); mostrarEstadoHtml(); }, 400); });
+            ta.addEventListener('change', () => { if (/data:image\//i.test(ta.value)) procesarHtmlMail(ta.value); });
+        }
+
+        // Valida lo que hace falta para enviar según el tipo; devuelve el error o null
+        function datosCampanaActual() {
+            const tipo = getTipoMail();
+            const datos = {
+                asunto: document.getElementById('mail-asunto').value,
+                cuerpo: document.getElementById('mail-cuerpo').value,
+                imagenUrl: document.getElementById('mail-imagen').value,
+                tipo,
+                html: tipo === 'html' ? document.getElementById('mail-html').value : ''
+            };
+            let error = null;
+            if (!datos.asunto) error = 'Falta el asunto.';
+            else if (tipo === 'html' && !datos.html.trim()) error = 'Falta el HTML del newsletter.';
+            else if (tipo === 'html' && /src\s*=\s*["']?data:/i.test(datos.html)) error = 'El HTML todavía tiene imágenes embebidas sin subir.';
+            else if (tipo !== 'html' && !datos.imagenUrl) error = 'Falta la imagen del flyer.';
+            return { datos, error };
+        }
+
         window.loadCampanasHistory = async () => {
             const container = document.getElementById('campaign-list-container');
             container.innerHTML = '<p style="text-align: center; color: var(--text-muted); font-size: 0.8rem;">Actualizando...</p>';
@@ -4376,6 +4568,9 @@
             document.getElementById('flyer-preview-container').style.display = 'none';
             document.getElementById('upload-status').innerText = 'No se eligió archivo';
             document.getElementById('upload-status').style.color = 'var(--text-muted)';
+            document.getElementById('mail-html').value = '';
+            mostrarEstadoHtml();
+            cambiarTipoMail('flyer');
 
             document.querySelectorAll('.campaign-item').forEach(i => i.classList.remove('active'));
             document.getElementById('btn-delete-campaign').style.display = 'none';
@@ -4479,6 +4674,9 @@
             document.getElementById('mail-asunto').value = data.asunto || '';
             document.getElementById('mail-cuerpo').value = data.cuerpo || '';
             document.getElementById('mail-imagen').value = data.imagenUrl || '';
+            document.getElementById('mail-html').value = data.html || '';
+            mostrarEstadoHtml();
+            cambiarTipoMail(data.tipo === 'html' ? 'html' : 'flyer');
 
             if (data.imagenUrl) {
                 document.getElementById('flyer-preview').src = data.imagenUrl;
@@ -4508,19 +4706,19 @@
 
         window.guardarCampana = async () => {
             const id = document.getElementById('mail-id').value;
-            const asunto = document.getElementById('mail-asunto').value;
-            const cuerpo = document.getElementById('mail-cuerpo').value;
-            const imagenUrl = document.getElementById('mail-imagen').value;
+            const { datos } = datosCampanaActual();
+            const { asunto, cuerpo, imagenUrl, tipo, html } = datos;
             const btn = document.getElementById('btn-save-draft');
 
             if (!asunto) return alert("Por lo menos poné un asunto.");
+            if (tipo === 'html' && /src\s*=\s*["']?data:/i.test(html)) return alert("El HTML todavía tiene imágenes embebidas sin subir.");
 
             btn.disabled = true;
             btn.innerHTML = "💾 Guardando...";
 
             try {
                 const data = {
-                    asunto, cuerpo, imagenUrl,
+                    asunto, cuerpo, imagenUrl, tipo, html,
                     creadoEn: serverTimestamp(),
                     status: 'draft',
                     creadoPor: auth.currentUser.email
@@ -4545,14 +4743,13 @@
         };
 
         window.enviarPruebaMail = async () => {
-            const asunto = document.getElementById('mail-asunto').value;
-            const cuerpo = document.getElementById('mail-cuerpo').value;
-            const imagenUrl = document.getElementById('mail-imagen').value;
+            const { datos, error } = datosCampanaActual();
             const dni = document.getElementById('mail-test-dni').value;
             const campanaId = document.getElementById('mail-id').value;
             const btn = document.getElementById('btn-mail-test');
 
-            if (!asunto || !imagenUrl || !dni) return alert("Completa asunto, imagen y DNI de prueba.");
+            if (error) return alert(error);
+            if (!dni) return alert("Completá el DNI de prueba.");
 
             if (!confirm(`¿Confirmas enviar el mail de prueba al DNI ${dni}?`)) return;
 
@@ -4564,10 +4761,13 @@
                 const res = await fetch('https://enviarmailcampana-ioo4dzpz2a-uc.a.run.app', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                    body: JSON.stringify({ asunto, cuerpo, imagenUrl, dnisPrueba: [dni], campanaId })
+                    body: JSON.stringify({ ...datos, dnisPrueba: [dni], campanaId })
                 });
                 if (res.ok) alert("✅ ¡Mail de prueba enviado correctamente!");
-                else alert("❌ Error al enviar prueba. Verifica los datos.");
+                else {
+                    const err = await res.json().catch(() => ({}));
+                    alert(`❌ Error al enviar prueba: ${err.error || 'verificá los datos.'}`);
+                }
             } catch (e) {
                 console.error(e);
                 alert("❌ Fallo la conexión con el servidor.");
@@ -4614,13 +4814,12 @@
         };
 
         window.confirmarEnvioMasivo = async () => {
-            const asunto = document.getElementById('mail-asunto').value;
-            const cuerpo = document.getElementById('mail-cuerpo').value;
-            const imagenUrl = document.getElementById('mail-imagen').value;
+            const { datos, error } = datosCampanaActual();
+            const { asunto } = datos;
             const campanaId = document.getElementById('mail-id').value;
             const btn = document.getElementById('btn-mail-masivo');
 
-            if (!asunto || !imagenUrl) return alert("Completa asunto e imagen antes de lanzar la campaña.");
+            if (error) return alert(error);
             if (!campanaId) return alert("Primero guarda la campaña como borrador para generar un ID.");
 
             if (!confirm(`🚀 ¿ESTÁS SEGURO?\n\nSe enviará el mail con asunto: "${asunto}" a TODOS los clientes.\nYa recibidos serán excluidos automáticamente.\n\nEste proceso puede tardar varios minutos.`)) return;
@@ -4637,7 +4836,7 @@
                 const res = await fetch('https://enviarmailcampana-ioo4dzpz2a-uc.a.run.app', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                    body: JSON.stringify({ asunto, cuerpo, imagenUrl, esMasivo: true, campanaId })
+                    body: JSON.stringify({ ...datos, esMasivo: true, campanaId })
                 });
 
                 if (res.ok) {

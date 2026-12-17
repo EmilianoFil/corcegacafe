@@ -960,15 +960,48 @@ exports.enviarMailAniversario = onRequest(
 exports.uploadMenuToGitHub = require('./upload').uploadMenuToGitHub;
 exports.generarTraduccionesPlato = require('./traducciones').generarTraduccionesPlato;
 
+// Campañas en modo "HTML completo": el diseño viene armado desde el admin (con su propio
+// logo y pie). Solo se le agrega lo obligatorio: link de baja, pixel de apertura y
+// seguimiento de clics en los links http(s).
+function _armarHtmlCampanaLibre(html, { unsubscribeUrl, pixelUrl, urlSeguimiento }) {
+  let out = html;
+  if (urlSeguimiento) {
+    out = out.replace(/(<a\b[^>]*?\bhref\s*=\s*)(["'])(https?:\/\/[^"']+)\2/gi,
+      (m, antes, comilla, url) => `${antes}${comilla}${urlSeguimiento(url.replace(/&amp;/g, "&"))}${comilla}`);
+  }
+  const pie = `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+  <tr><td align="center" style="padding:16px 24px 32px;font-family:Arial,sans-serif;font-size:11px;line-height:17px;color:#8a8a8a;">
+    Recibís este correo por ser cliente de Córcega Café.<br>
+    Si no querés recibir más promociones o novedades por este medio, podés
+    <a href="${unsubscribeUrl}" style="color:#8a8a8a;text-decoration:underline;">gestionar tus preferencias acá</a>.
+  </td></tr>
+</table>
+${pixelUrl ? `<img src="${pixelUrl}" width="1" height="1" border="0" style="display:none;" alt="">` : ""}`;
+  const cierre = out.search(/<\/body>/i);
+  return cierre === -1 ? out + pie : out.slice(0, cierre) + pie + "\n" + out.slice(cierre);
+}
+
 exports.enviarMailCampana = onRequest(
   { region: "us-central1", secrets: [emailUser, emailPass, zeptoFunctions.zeptoToken], timeoutSeconds: 540, memory: "512MiB" },
   (req, res) => {
     corsHandler(req, res, async () => {
       if (!await verificarAuthAdmin(req, res)) return;
-      const { asunto, cuerpo, imagenUrl, dnisPrueba, esMasivo, campanaId } = req.body;
+      const { asunto, cuerpo, imagenUrl, dnisPrueba, esMasivo, campanaId, tipo, html } = req.body;
       const adminUser = "Admin_Panel";
+      const esHtml = tipo === "html";
+      // La prueba no marca al cliente ni la campaña como enviada: se puede repetir
+      // y quien la recibió también recibe el envío masivo.
+      const esPrueba = !esMasivo;
 
-      if (!asunto || !imagenUrl) {
+      if (esHtml) {
+        if (!asunto || !html || !html.trim()) {
+          return res.status(400).send({ error: "Asunto y HTML son requeridos." });
+        }
+        if (/src\s*=\s*["']?data:/i.test(html)) {
+          return res.status(400).send({ error: "El HTML tiene imágenes embebidas (data:). Hay que subirlas antes de enviar." });
+        }
+      } else if (!asunto || !imagenUrl) {
         return res.status(400).send({ error: "Asunto e imagen son requeridos." });
       }
 
@@ -999,7 +1032,7 @@ exports.enviarMailCampana = onRequest(
                   dni: snap.id,
                   email,
                   nombre: data.nombre || "Cliente",
-                  yaEnviado: campanaId && data.campanasRecibidas ? data.campanasRecibidas[campanaId] === true : false
+                  yaEnviado: false
                 });
               }
             }
@@ -1054,7 +1087,15 @@ exports.enviarMailCampana = onRequest(
               ? `https://trackclick-ioo4dzpz2a-uc.a.run.app?c=${campanaId}&u=${encodeURIComponent(target.dni)}&dest=${encodeURIComponent('https://corcegacafe.com.ar')}`
               : imagenUrl;
 
-            const htmlCampana = `<!doctype html>
+            const htmlCampana = esHtml
+              ? _armarHtmlCampanaLibre(html, {
+                  unsubscribeUrl,
+                  pixelUrl,
+                  urlSeguimiento: campanaId
+                    ? (dest) => `https://trackclick-ioo4dzpz2a-uc.a.run.app?c=${campanaId}&amp;u=${encodeURIComponent(target.dni)}&amp;dest=${encodeURIComponent(dest)}`
+                    : null,
+                })
+              : `<!doctype html>
 <html lang="es">
   <head>
     <meta charset="utf-8" />
@@ -1111,7 +1152,7 @@ exports.enviarMailCampana = onRequest(
                 await transporter.sendMail({ from: `Córcega Café <${emailUser.value()}>`, to: target.email, subject: asunto, html: htmlCampana });
               }
 
-              if (campanaId) {
+              if (campanaId && !esPrueba) {
                 // Marcar en cliente (comportamiento previo)
                 await db.collection("clientes").doc(target.dni).set({
                   campanasRecibidas: { [campanaId]: true },
@@ -1137,7 +1178,7 @@ exports.enviarMailCampana = onRequest(
               resultados.fallidos++;
               resultados.errores.push({ email: target.email, error: err.message });
 
-              if (campanaId) {
+              if (campanaId && !esPrueba) {
                 await db.collection("campanas").doc(campanaId)
                   .collection("destinatarios").doc(target.dni).set({
                     email: target.email,
@@ -1161,7 +1202,7 @@ exports.enviarMailCampana = onRequest(
         });
 
         // Guardar resumen de envío en el documento de campaña
-        if (campanaId) {
+        if (campanaId && !esPrueba) {
           await db.collection("campanas").doc(campanaId).update({
             status: 'sent',
             totalEnviados: resultados.exitosos,
