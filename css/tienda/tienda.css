@@ -406,6 +406,7 @@ header {
     width: 100%;
     max-width: 450px;
     height: 100vh;
+    height: 100dvh; /* en el celular, 100vh no descuenta la barra del navegador y tapa los botones */
     background: white;
     z-index: 5000;
     box-shadow: -10px 0 50px rgba(0,0,0,0.1);
@@ -489,6 +490,7 @@ header {
 
 .cart-footer {
     padding: 30px;
+    padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px));
     background: #fafafa;
     border-top: 1px solid #f0f0f0;
 }
