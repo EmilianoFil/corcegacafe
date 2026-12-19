@@ -30,8 +30,14 @@ const googleProvider = new GoogleAuthProvider();
 const _redirectParam = new URLSearchParams(window.location.search).get('redirect');
 if (_redirectParam) sessionStorage.setItem('redirectAfterLogin', _redirectParam);
 
+// Mientras se crea una cuenta, el listener de sesión no redirige: si lo hace,
+// la página se va antes de guardar usuarios_tienda (y sin esa ficha no sale el
+// mail de bienvenida, ni el aviso, ni el cupón). handleRegister redirige al terminar.
+let registrando = false;
+
 // --- INITIALIZATION ---
 onAuthStateChanged(auth, async (user) => {
+    if (user && registrando) return;
     if (user) {
         // Redirección inmediata si venimos del checkout
         const redirect = sessionStorage.getItem('redirectAfterLogin');
@@ -109,6 +115,7 @@ async function handleRegister() {
         }
 
         // 1. Crear usuario en Firebase Auth
+        registrando = true;
         const cred = await createUserWithEmailAndPassword(auth, email, pass);
         const user = cred.user;
 
@@ -141,6 +148,7 @@ async function handleRegister() {
         }
 
     } catch (err) {
+        registrando = false;
         console.error(err);
         if (err.code === 'auth/email-already-in-use') {
             // Ya tiene cuenta: lo llevamos a iniciar sesión con el mail cargado
