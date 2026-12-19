@@ -1804,6 +1804,32 @@ exports.onOrderCreated = onDocumentCreated({
     }
 });
 
+async function _liberarCuponDeOrden(orderId, orden) {
+  const codigo = orden.cuponAplicado.codigo;
+  const uid = orden.cliente?.uid;
+  const ref = db.collection("cupones").doc(codigo);
+  const uRef = uid ? db.collection("usuarios_tienda").doc(uid) : null;
+  // Todo en una transacción: si el mismo cliente tiene OTRA orden con este cupón,
+  // la marca de "cupón usado" de su perfil se mantiene.
+  const liberado = await db.runTransaction(async (t) => {
+    const snap = await t.get(ref);
+    const uSnap = uRef ? await t.get(uRef) : null;
+    if (!snap.exists) return false;
+    const usos = snap.data().usos || [];
+    const restantes = usos.filter((u) => u.orderId !== orderId);
+    if (restantes.length !== usos.length) t.update(ref, { usos: restantes });
+    const sigueUsado = restantes.some((u) => u.uid === uid);
+    if (uSnap?.exists && uSnap.data().cuponUsadoCodigo === codigo && !sigueUsado) {
+      t.update(uRef, {
+        cuponUsadoCodigo: admin.firestore.FieldValue.delete(),
+        cuponUsadoEn: admin.firestore.FieldValue.delete(),
+      });
+    }
+    return restantes.length !== usos.length;
+  });
+  if (liberado) logger.info(`Cupón ${codigo} liberado: la orden ${orderId} se canceló.`);
+}
+
 exports.onOrderUpdated = onDocumentUpdated(
   {
     document: "ordenes/{orderId}",
@@ -1826,6 +1852,16 @@ exports.onOrderUpdated = onDocumentUpdated(
           fecha: admin.firestore.Timestamp.now()
         })
       });
+
+      // 1b. Pedido cancelado con cupón: devolver el cupón (el canje se registra al
+      // crear la orden, antes de pagar; si el pago no se completa no debería perderlo).
+      if (nuevoEstado === 'cancelado' && afterData.cuponAplicado?.codigo) {
+        try {
+          await _liberarCuponDeOrden(orderId, afterData);
+        } catch (e) {
+          logger.warn(`No se pudo liberar el cupón de la orden ${orderId}:`, e.message);
+        }
+      }
 
       // 2. ClarusHub — registrar/revertir ingreso (fire-and-forget para no bloquear mail)
       if (nuevoEstado === 'pagado') {
@@ -3586,10 +3622,13 @@ exports.onUsuarioTiendaCreated = onDocumentCreated(
     }
 
     // Aviso a Telegram inmediato (no espera el delay del mail de bienvenida).
+    // Después se edita el mismo mensaje con el resultado del mail.
     const origenTxt = origen === "carta" ? "la Carta" : "la Tienda";
-    await _notificarTelegram(
-      `🎉 *Nuevo registro en ${origenTxt}*\n👤 ${data.nombre || "Sin nombre"}\n✉️ ${data.email}${data.dni ? `\n🪪 DNI ${data.dni}` : ""}`
+    const avisoBase = `🎉 *Nuevo registro en ${origenTxt}*\n👤 ${_tgSeguro(data.nombre || "Sin nombre")}\n✉️ ${_tgSeguro(data.email)}${data.dni ? `\n🪪 DNI ${_tgSeguro(data.dni)}` : ""}`;
+    const tgRefs = await _notificarTelegram(
+      `${avisoBase}\n\n📨 Mail de bienvenida: ⏳ ${origen === "carta" ? "sale en 5 min" : "enviando…"}`
     );
+    const avisarMail = (estado) => _editarTelegram(tgRefs, `${avisoBase}\n\n📨 Mail de bienvenida: ${estado}`);
 
     // Delay intencional solo para carta: que primero termine de leerla tranquilo.
     // El de tienda sale al toque — ahí no hay nada que "interrumpir".
@@ -3602,6 +3641,7 @@ exports.onUsuarioTiendaCreated = onDocumentCreated(
     const config = confSnap.exists ? confSnap.data() : {};
     if (config.mails?.bienvenidaHabilitado !== true) {
       logger.info(`Mail de bienvenida (${origen}) desactivado por flag — no se envía a ${data.email}.`);
+      await avisarMail("⚠️ NO salió — está apagado (mails.bienvenidaHabilitado)");
       return;
     }
 
@@ -3629,6 +3669,7 @@ exports.onUsuarioTiendaCreated = onDocumentCreated(
     // El mail de carta solo tiene sentido si hay un cupón para ofrecer.
     if (origen === "carta" && !cupon) {
       logger.info(`Registro de carta sin cupón de bienvenida activo — no se manda mail a ${data.email}.`);
+      await avisarMail("➖ no corresponde (no hay cupón de bienvenida activo)");
       return;
     }
 
@@ -3667,13 +3708,87 @@ exports.onUsuarioTiendaCreated = onDocumentCreated(
         usuario: "Mail_Bienvenida_Auto",
         timestamp: admin.firestore.FieldValue.serverTimestamp(),
       });
+      // cuponBienvenidaCodigo: el checkout lo usa para aplicarlo solo, y el
+      // recordatorio de vencimiento para saber qué cupón tiene cada uno.
       await db.collection("usuarios_tienda").doc(uid).set({
         mailBienvenidaEnviadoEn: admin.firestore.FieldValue.serverTimestamp(),
+        ...(cupon ? { cuponBienvenidaCodigo: cupon.codigo } : {}),
       }, { merge: true });
       logger.info(`Mail de bienvenida (${origen}) enviado a ${data.email} (vía ${proveedor}).`);
+      await avisarMail(`✅ OK${cupon ? ` (cupón ${_tgSeguro(cupon.codigo)})` : ""} — vía ${proveedor === "zepto" ? "Zoho" : "Gmail"}`);
     } catch (err) {
       logger.error(`Error enviando mail de bienvenida (${origen}) a ${data.email}:`, err);
+      await avisarMail(`❌ ERROR — ${_tgSeguro(err.message)}`);
     }
+  }
+);
+
+// Recordatorio de vencimiento del cupón de bienvenida: una vez por cupón, cuando
+// faltan 7 días o menos y no lo usó. Apagado salvo configuracion/tienda
+// .mails.recordatorioCuponHabilitado === true (se edita a mano en Firestore).
+exports.recordatorioCuponBienvenida = onSchedule(
+  {
+    schedule: "0 11 * * *",
+    timeZone: "America/Argentina/Buenos_Aires",
+    secrets: [zeptoFunctions.zeptoToken, emailUser, emailPass, TELEGRAM_BOT_TOKEN],
+    timeoutSeconds: 540,
+  },
+  async () => {
+    const config = (await db.collection("configuracion").doc("tienda").get()).data() || {};
+    if (config.mails?.recordatorioCuponHabilitado !== true) {
+      logger.info("Recordatorio de cupón desactivado por flag (mails.recordatorioCuponHabilitado).");
+      return;
+    }
+    if (config.cupones?.habilitado !== true) {
+      logger.info("Cupones apagados en la tienda — no se mandan recordatorios.");
+      return;
+    }
+
+    const rc = require("./recordatorio-cupon");
+    const candidatos = await rc.buscarCandidatos(db, admin.auth());
+    if (!candidatos.length) {
+      logger.info("Recordatorio de cupón: nadie para avisar hoy.");
+      return;
+    }
+
+    const proveedor = await _resolverProveedorMail("recordatorioCuponBienvenida");
+    const transporter = proveedor === "zepto" ? null : nodemailer.createTransport({
+      service: "gmail",
+      auth: { user: emailUser.value(), pass: emailPass.value() },
+    });
+
+    const ok = [];
+    const fallidos = [];
+    for (const c of candidatos) {
+      const subject = rc.asuntoRecordatorio(c);
+      const html = rc.htmlRecordatorio(c);
+      try {
+        if (proveedor === "zepto") {
+          await sendZeptoMail({ fromKey: "tienda", to: c.email, toName: c.nombre || c.email, subject, htmlbody: html, token: zeptoFunctions.zeptoToken.value() });
+        } else {
+          await transporter.sendMail({ from: `Córcega Café <${emailUser.value()}>`, to: c.email, subject, html });
+        }
+        await db.collection("usuarios_tienda").doc(c.uid).set({
+          cuponRecordatorioEnviado: { [c.codigo]: admin.firestore.FieldValue.serverTimestamp() },
+        }, { merge: true });
+        await db.collection("logs").add({
+          accion: "mail_recordatorio_cupon",
+          detalles: `${c.nombre} - ${c.email} (uid: ${c.uid}) — ${c.codigo}, vence en ${c.diasRestantes} días (vía ${proveedor})`,
+          usuario: "Recordatorio_Cupon_Auto",
+          timestamp: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        ok.push(c);
+      } catch (e) {
+        logger.error(`Error mandando recordatorio de cupón a ${c.email}:`, e);
+        fallidos.push({ c, error: e.message });
+      }
+    }
+
+    const linea = (c) => `• ${_tgSeguro(c.nombre || c.email)} — ${_tgSeguro(c.codigo)}, vence en ${c.diasRestantes} d`;
+    let msg = `⏰ *Recordatorios de cupón*\n✅ Enviados: ${ok.length}`;
+    if (ok.length) msg += `\n${ok.map(linea).join("\n")}`;
+    if (fallidos.length) msg += `\n❌ Con error: ${fallidos.length}\n${fallidos.map((f) => `${linea(f.c)} (${_tgSeguro(f.error)})`).join("\n")}`;
+    await _notificarTelegram(msg);
   }
 );
 
@@ -3683,18 +3798,44 @@ exports.onUsuarioTiendaCreated = onDocumentCreated(
 // tenían su propio aviso desde antes y no se tocó)
 // ═══════════════════════════════════════════════════════════════════════════
 
+// Devuelve [{ chatId, messageId }] de los mensajes enviados, para poder editarlos después.
 async function _notificarTelegram(msg) {
   try {
-    await Promise.all(TELEGRAM_CHAT_IDS.map((chatId) =>
-      fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN.value()}/sendMessage`, {
+    const resps = await Promise.all(TELEGRAM_CHAT_IDS.map(async (chatId) => {
+      const r = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN.value()}/sendMessage`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ chat_id: chatId, text: msg, parse_mode: "Markdown" }),
+      });
+      const j = await r.json().catch(() => ({}));
+      return j.ok ? { chatId, messageId: j.result.message_id } : null;
+    }));
+    return resps.filter(Boolean);
+  } catch (e) {
+    logger.warn("Telegram notify failed:", e.message);
+    return [];
+  }
+}
+
+// Reemplaza el texto de mensajes ya enviados (ej: sumarle al aviso de registro cómo salió el mail).
+async function _editarTelegram(refs, msg) {
+  if (!refs?.length) return;
+  try {
+    await Promise.all(refs.map(({ chatId, messageId }) =>
+      fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN.value()}/editMessageText`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, message_id: messageId, text: msg, parse_mode: "Markdown" }),
       })
     ));
   } catch (e) {
-    logger.warn("Telegram notify failed:", e.message);
+    logger.warn("Telegram edit failed:", e.message);
   }
+}
+
+// Para meter texto libre (nombres, mails, errores) sin romper el Markdown de Telegram.
+function _tgSeguro(txt) {
+  return String(txt || "").slice(0, 300).replace(/([_*`\[])/g, "\\$1");
 }
 
 // Nueva review de Google (se dispara solo cuando el doc se crea por primera vez,

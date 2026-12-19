@@ -14,6 +14,7 @@ let processing = false;
 let authUser = null;
 let cuponesHabilitadosGlobal = false;
 let cuponAplicado = null; // { codigo, tipo, valor, monto }
+let cuponAutoIntentado = false; // el de bienvenida se intenta aplicar una sola vez (si lo quita, no vuelve)
 
 // --- ELEMENTS ---
 const checkoutItems = document.getElementById('checkout-items');
@@ -51,6 +52,7 @@ function init() {
                 if (snap.exists()) {
                     userProfile = snap.data();
                     autofillData(userProfile);
+                    intentarCuponBienvenida();
                 } else {
                     // Logueado pero sin perfil: cambiar botón a "Editar mis datos"
                     const loginBtn = document.getElementById('btn-login-toggle');
@@ -171,6 +173,7 @@ async function applyStoreConfig() {
         // 5. Cupones (feature flag global)
         cuponesHabilitadosGlobal = config.cupones?.habilitado || false;
         updateCuponUI();
+        intentarCuponBienvenida();
 
     } catch (err) {
         console.error("Error applying config:", err);
@@ -178,6 +181,17 @@ async function applyStoreConfig() {
 }
 
 // --- CUPONES DE DESCUENTO ---
+// Si la cuenta tiene un cupón de bienvenida sin usar, se aplica solo. Hace
+// falta saber la config (cupones encendidos) y el perfil: se llama desde los
+// dos lados y corre la primera vez que están las dos cosas.
+function intentarCuponBienvenida() {
+    if (cuponAutoIntentado || cuponAplicado || !authUser || !cuponesHabilitadosGlobal || !userProfile) return;
+    cuponAutoIntentado = true;
+    const codigo = userProfile.cuponBienvenidaCodigo;
+    if (!codigo || userProfile.cuponUsadoCodigo === codigo) return;
+    window.aplicarCupon(codigo, { silencioso: true });
+}
+
 function updateCuponUI() {
     const box = document.getElementById('cupon-box');
     if (!box) return;
@@ -206,51 +220,55 @@ function updateCuponUI() {
     }
 }
 
-window.aplicarCupon = async function() {
+// codigoAuto/silencioso: lo usa el checkout para aplicar solo el cupón de
+// bienvenida; si no corresponde no muestra ningún error.
+window.aplicarCupon = async function(codigoAuto, { silencioso = false } = {}) {
     const input = document.getElementById('cupon-codigo-input');
     const feedback = document.getElementById('cupon-feedback');
     const btn = document.querySelector('#cupon-input-row button');
-    const codigo = input.value.trim().toUpperCase();
+    const codigo = String(codigoAuto || input.value).trim().toUpperCase();
+    const fallar = (msg) => { if (!silencioso) feedback.textContent = msg; };
 
     feedback.style.color = '#c0392b';
     feedback.textContent = '';
 
-    if (!codigo) { feedback.textContent = 'Ingresá un código.'; return; }
-    if (!authUser) { feedback.textContent = 'Iniciá sesión para usar un cupón.'; return; }
+    if (!codigo) { fallar('Ingresá un código.'); return; }
+    if (!authUser) { fallar('Iniciá sesión para usar un cupón.'); return; }
 
     btn.disabled = true;
     btn.textContent = 'Validando...';
 
     try {
         const snap = await getDoc(doc(db, 'cupones', codigo));
-        if (!snap.exists()) { feedback.textContent = 'Ese cupón no existe.'; return; }
+        if (!snap.exists()) { fallar('Ese cupón no existe.'); return; }
 
         const c = snap.data();
         const subtotal = cart.reduce((s, i) => s + (i.precio * i.qty), 0);
 
-        if (c.activo === false) { feedback.textContent = 'Ese cupón ya no está disponible.'; return; }
+        if (c.activo === false) { fallar('Ese cupón ya no está disponible.'); return; }
         if (c.vencimientoTipo === 'fecha' && c.vencimientoFecha?.toDate && c.vencimientoFecha.toDate() < new Date()) {
-            feedback.textContent = 'Ese cupón está vencido.'; return;
+            fallar('Ese cupón está vencido.'); return;
         }
         if (c.vencimientoTipo === 'diasRegistro' && c.vencimientoDias && authUser.metadata?.creationTime) {
             const registro = new Date(authUser.metadata.creationTime);
             const limite = new Date(registro.getTime() + c.vencimientoDias * 24 * 60 * 60 * 1000);
             if (limite < new Date()) {
-                feedback.textContent = `Este cupón era válido solo los primeros ${c.vencimientoDias} días desde tu registro.`;
+                fallar(`Este cupón era válido solo los primeros ${c.vencimientoDias} días desde tu registro.`);
                 return;
             }
         }
-        if (c.alcance !== 'publico' && !(c.uids || []).includes(authUser.uid)) { feedback.textContent = 'Ese cupón no está asignado a tu cuenta.'; return; }
-        if (c.minimoCompra && subtotal < c.minimoCompra) { feedback.textContent = `Este cupón requiere una compra mínima de $${c.minimoCompra.toLocaleString('es-AR')}.`; return; }
+        if (c.alcance !== 'publico' && !(c.uids || []).includes(authUser.uid)) { fallar('Ese cupón no está asignado a tu cuenta.'); return; }
+        if (c.minimoCompra && subtotal < c.minimoCompra) { fallar(`Este cupón requiere una compra mínima de $${c.minimoCompra.toLocaleString('es-AR')}.`); return; }
 
         const misUsos = (c.usos || []).filter(u => u.uid === authUser.uid).length;
-        if (misUsos >= (c.usoMaximoPorUsuario || 1)) { feedback.textContent = 'Ya usaste este cupón antes.'; return; }
-        if (c.usoMaximoTotal && (c.usos || []).length >= c.usoMaximoTotal) { feedback.textContent = 'Este cupón alcanzó su límite de usos.'; return; }
+        if (misUsos >= (c.usoMaximoPorUsuario || 1)) { fallar('Ya usaste este cupón antes.'); return; }
+        if (c.usoMaximoTotal && (c.usos || []).length >= c.usoMaximoTotal) { fallar('Este cupón alcanzó su límite de usos.'); return; }
 
         if (c.soloPrimeraCompra) {
-            const qPrev = query(collection(db, 'ordenes'), where('cliente.uid', '==', authUser.uid), limit(1));
+            // Los pedidos cancelados (ej: pago que no se completó) no cuentan como compra
+            const qPrev = query(collection(db, 'ordenes'), where('cliente.uid', '==', authUser.uid));
             const prevSnap = await getDocs(qPrev);
-            if (!prevSnap.empty) { feedback.textContent = 'Este cupón es solo para tu primera compra.'; return; }
+            if (prevSnap.docs.some(d => d.data().estado !== 'cancelado')) { fallar('Este cupón es solo para tu primera compra.'); return; }
         }
 
         const monto = c.tipo === 'porcentaje'
@@ -260,12 +278,17 @@ window.aplicarCupon = async function() {
         cuponAplicado = { codigo, tipo: c.tipo, valor: c.valor, monto };
 
         feedback.textContent = '';
+        if (codigoAuto) {
+            input.value = codigo;
+            feedback.style.color = '#1a6b3a';
+            feedback.textContent = '🎁 Te aplicamos tu cupón de bienvenida.';
+        }
         document.getElementById('cupon-aplicado-label').textContent = `🎟️ ${codigo} aplicado`;
         updateCuponUI();
         renderSummary();
     } catch (err) {
         console.error('Error validando cupón:', err);
-        feedback.textContent = 'Error al validar el cupón. Probá de nuevo.';
+        fallar('Error al validar el cupón. Probá de nuevo.');
     } finally {
         btn.disabled = false;
         btn.textContent = 'Aplicar';
