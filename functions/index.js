@@ -3838,17 +3838,8 @@ function _tgSeguro(txt) {
   return String(txt || "").slice(0, 300).replace(/([_*`\[])/g, "\\$1");
 }
 
-// Nueva review de Google (se dispara solo cuando el doc se crea por primera vez,
-// no en cada sync de las ya existentes)
-exports.onGoogleReviewCreated = onDocumentCreated(
-  { document: "google_reviews/{reviewId}", region: "us-central1", secrets: [TELEGRAM_BOT_TOKEN] },
-  async (event) => {
-    const r = event.data.data();
-    const estrellas = "⭐".repeat(r.rating || 0) || "Sin calificación";
-    const texto = r.texto ? `\n"${r.texto.slice(0, 300)}"` : "";
-    await _notificarTelegram(`🌟 *Nueva review de Google*\n👤 ${r.autor || "Anónimo"}\n${estrellas}${texto}`);
-  }
-);
+// (El aviso a Telegram por cada review nueva de Google — onGoogleReviewCreated —
+// se sacó el 21 dic 2026 a pedido: las reviews se ven en el admin, sección Reviews.)
 
 // Actividad social en la carta: like, quiero probar, ya probé.
 // NO incluye apertura/vista de plato a propósito — solo estas 3 acciones.
