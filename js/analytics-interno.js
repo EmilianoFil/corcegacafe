@@ -7,6 +7,9 @@
  *    abriendo cualquier página con ?interno (para desmarcar: ?interno=0),
  *  - localhost (pruebas).
  *
+ * También deja window.corcegaEsLocal: los snippets de Microsoft Clarity lo miran para no
+ * grabar sesiones en localhost.
+ *
  * Se carga de dos formas, siempre ANTES de que se configure GA:
  *  - <script src="js/analytics-interno.js"></script> justo antes del snippet de gtag,
  *  - import './analytics-interno.js' desde js/firebase-config.js (Firebase Analytics).
@@ -19,7 +22,8 @@
     var h = location.hostname;
     var esAdmin = /^(admin\.corcegacafe\.com\.ar|corcega-admin\.(web\.app|firebaseapp\.com))$/.test(h)
         || PAGINAS_ADMIN.test(location.pathname);
-    var interno = esAdmin || h === 'localhost' || h === '127.0.0.1';
+    var esLocal = h === 'localhost' || h === '127.0.0.1';
+    var interno = esAdmin || esLocal;
     try {
         var marca = new URLSearchParams(location.search).get('interno');
         if (marca === '0') localStorage.removeItem(CLAVE);
@@ -29,4 +33,5 @@
 
     if (interno) window['ga-disable-' + ID_GA] = true;
     window.corcegaTraficoInterno = interno;
+    window.corcegaEsLocal = esLocal;
 })();
