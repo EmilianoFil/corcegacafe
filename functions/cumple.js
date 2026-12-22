@@ -66,6 +66,8 @@ function _primerNombre(nombre) {
 
 const asuntoCumple = () => "¡Feliz cumple! 🎂 Te invitamos un café";
 
+// Fondos con bgcolor además del estilo, y ningún texto claro: si un programa de mail
+// saca los colores de fondo, todo (también el botón) se sigue leyendo.
 function htmlCumple({ nombre, dni, cafe }) {
   const quien = _primerNombre(nombre);
   const desde = fechaTexto(cafe.desde);
@@ -77,21 +79,21 @@ function htmlCumple({ nombre, dni, cafe }) {
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light">
 <title>¡Feliz cumple! Te invitamos un café</title></head>
-<body style="margin:0;padding:0;background:#fbf7f0;">
+<body bgcolor="#fbf7f0" style="margin:0;padding:0;background-color:#fbf7f0;">
 <div style="display:none;max-height:0;overflow:hidden;">Tenés un café de regalo esperándote hasta el ${hasta}.</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fbf7f0;"><tr><td align="center" style="padding:24px 14px 36px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#fbf7f0" style="background-color:#fbf7f0;"><tr><td align="center" style="padding:24px 14px 36px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:500px;font-family:Helvetica,Arial,sans-serif;color:#01323f;">
   <tr><td align="center"><img src="https://corcegacafe.com.ar/css/img/logo-corcega-color.png" width="120" height="120" alt="Córcega Café" style="display:block;border:0;"></td></tr>
-  <tr><td style="background:#ffffff;border-radius:20px;padding:32px 26px 30px;" align="center">
+  <tr><td bgcolor="#ffffff" style="background-color:#ffffff;border-radius:20px;padding:32px 26px 30px;" align="center">
     <img src="https://corcegacafe.com.ar/css/img/cafe_cumple.png" width="190" height="190" alt="El caballo de Córcega con gorrito de cumpleaños" style="display:block;border:0;">
     <h1 style="margin:22px 0 10px;font-size:28px;line-height:1.2;color:#01323f;">¡Feliz cumple${quien ? `, ${_esc(quien)}` : ""}!</h1>
     <p style="margin:0 0 24px;font-size:16px;line-height:1.55;color:#4d5f65;">${bajada}</p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:#fdeee9;border:2px dashed #ed7053;border-radius:16px;padding:20px 16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" bgcolor="#fdeee9" style="background-color:#fdeee9;border:2px dashed #ed7053;border-radius:16px;padding:20px 16px;">
       <div style="font-size:24px;line-height:1.25;font-weight:bold;color:#01323f;">Un café de regalo</div>
       <div style="margin-top:8px;font-size:15px;line-height:1.5;color:#01323f;">Del ${desde}<br>al <strong>${hasta}</strong></div>
     </td></tr></table>
     <p style="margin:24px 0;font-size:15px;line-height:1.6;color:#4d5f65;">Cuando vengas, avisanos que es tu cumple y <strong style="color:#01323f;">decinos tu DNI</strong>. No hace falta mostrar este mail.</p>
-    <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#01323f;border-radius:10px;"><a href="https://corcegacafe.com.ar/estado.html?dni=${encodeURIComponent(dni)}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;">Ver mi café de regalo</a></td></tr></table>
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="center" bgcolor="#ed7053" style="background-color:#ed7053;border:2px solid #ed7053;border-radius:10px;"><a href="https://corcegacafe.com.ar/estado.html?dni=${encodeURIComponent(dni)}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:bold;color:#01323f;text-decoration:none;">Ver mi café de regalo</a></td></tr></table>
     <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#6c6862;">Va aparte de tu tarjeta del Club: tus sellos quedan como están.</p>
   </td></tr>
   <tr><td align="center" style="padding:24px 10px 0;font-size:14px;line-height:1.6;color:#4d5f65;">Te esperamos en la isla para festejarlo.<br><a href="https://www.instagram.com/corcegacafe" style="color:#a8432b;font-weight:bold;text-decoration:none;">@corcegacafe</a></td></tr>
