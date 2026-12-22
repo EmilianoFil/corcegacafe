@@ -19,6 +19,7 @@ const db = admin.firestore();
 
 const zeptoFunctions = require("./zepto-functions");
 const { sendZeptoMail } = require("./zepto");
+const { procesarCumples } = require("./cumple");
 
 // Lee configuracion/tienda.mailProvider.{funcionKey} para decidir Gmail vs ZeptoMail
 // por función — permite migrar de a un mail por vez y volver atrás sin redeploy.
@@ -403,93 +404,40 @@ exports.enviarMailFelicitaciones = onRequest(
   }
 );
 
+// Café de regalo por cumpleaños (lógica y mail en cumple.js). Conserva el nombre
+// de cuando regalaba un sello para no tener que borrar y recrear la función.
 exports.selloCumpleaniosDiario = onSchedule(
   {
     schedule: "0 8 * * *", // todos los días a las 8:00
     timeZone: "America/Argentina/Buenos_Aires",
     secrets: [emailUser, emailPass, zeptoFunctions.zeptoToken],
   },
-  async (event) => {
-    const snapshot = await db.collection("clientes").get();
-    const hoy = new Date();
-    const dia = hoy.getDate();
-    const mes = hoy.getMonth() + 1;
-
+  async () => {
     const proveedor = await _resolverProveedorMail("selloCumpleaniosDiario");
     const transporter = proveedor === "zepto" ? null : nodemailer.createTransport({
       service: "gmail",
-      auth: {
-        user: emailUser.value(),
-        pass: emailPass.value(),
-      },
+      auth: { user: emailUser.value(), pass: emailPass.value() },
     });
 
-    for (const doc of snapshot.docs) {
-      const data = doc.data();
-      const { nombre, email, dni, cumple_dia, cumple_mes, sello_cumpleanios_activo } = data;
-
-      if (
-        cumple_dia === dia &&
-        cumple_mes === mes &&
-        !sello_cumpleanios_activo &&
-        email
-      ) {
-        await db.collection("clientes").doc(doc.id).update({
-          sello_cumpleanios_activo: true,
-          sello_cumpleanios_ultimo: hoy.getFullYear(),
-        });
-        // Sumar un café adicional por cumpleaños
-        await db.collection("clientes").doc(doc.id).update({
-          cafes: admin.firestore.FieldValue.increment(1),
-          cafes_acumulados_total: admin.firestore.FieldValue.increment(1),
-        });
-
-        const subject = "¡Feliz cumpleaños! 🎂 Te regalamos un sello";
-        const html = `
-            <div style="font-family:sans-serif; max-width:500px; margin:auto; text-align:center; color:#2b2b2b;">
-  <h2>¡Feliz cumple, ${nombre}! 🎉</h2>
-  <p>Hoy es tu día, y queremos regalarte un sello especial en tu tarjeta de cafecitos.</p>
-  <p>Ya está activo, y se va a usar automáticamente la próxima vez que pases por el café.</p>
-
-  <div style="margin-bottom: 30px;">
-    <div style="margin-bottom: 12px;">
-      <img src="https://corcegacafe.com.ar/css/img/sello_cumpleanos.png" alt="Sello de cumpleaños" style="max-width:140px; margin:0 auto 16px; border-radius:50%; box-shadow:0 2px 10px rgba(0,0,0,0.1); display:block;">
-    </div>
-    <div>
-      <a href="https://corcegacafe.com.ar/estado.html?dni=${dni}" style="display:inline-block; padding:12px 24px; background-color:#d86634; color:white; text-decoration:none; font-weight:bold; border-radius:8px;">
-        Ver mi tarjeta
-      </a>
-    </div>
-  </div>
-
-  <p style="margin-top:30px;">Te esperamos para festejarlo como se debe 🐎.</p>
-  <hr style="margin:30px auto; max-width:80%; border:none; border-top:1px solid #ccc;" />
-  <p style="margin: 0;">Seguinos en Instagram</p>
-  <a href="https://www.instagram.com/corcegacafe" target="_blank" style="display:inline-flex; align-items:center; color:#d86634; font-weight:bold; text-decoration:none; margin-top:5px;">
-    <img src="https://upload.wikimedia.org/wikipedia/commons/a/a5/Instagram_icon.png" alt="Instagram" width="20" height="20" style="margin-right:8px;">
-    @corcegacafe
-  </a>
-</div>
-          `;
-
-        try {
-          if (proveedor === "zepto") {
-            await sendZeptoMail({ fromKey: "club", to: email, toName: nombre, subject, htmlbody: html, token: zeptoFunctions.zeptoToken.value() });
-          } else {
-            await transporter.sendMail({ from: `Córcega Café <${emailUser.value()}>`, to: email, subject, html });
-          }
-          await db.collection("logs").add({
-            accion: "sello_cumpleanios_auto",
-            detalles: `DNI: ${dni} - ${nombre} - ${email} (vía ${proveedor})`,
-            usuario: "Cron_Cumpleaños",
-            timestamp: admin.firestore.FieldValue.serverTimestamp(),
-          });
-          logger.info(`✅ Cumpleaños activado y correo enviado a ${email}`);
-        } catch (error) {
-          logger.error("❌ Error al enviar mail de cumpleaños:", error);
+    const total = await procesarCumples({
+      db,
+      logger,
+      enviarMail: async ({ email, nombre, asunto, html }) => {
+        if (proveedor === "zepto") {
+          await sendZeptoMail({ fromKey: "club", to: email, toName: nombre, subject: asunto, htmlbody: html, token: zeptoFunctions.zeptoToken.value() });
+        } else {
+          await transporter.sendMail({ from: `Córcega Café <${emailUser.value()}>`, to: email, subject: asunto, html });
         }
-      }
-    }
+        return proveedor;
+      },
+      registrar: (detalles) => db.collection("logs").add({
+        accion: "cafe_cumple_auto",
+        detalles,
+        usuario: "Cron_Cumpleaños",
+        timestamp: admin.firestore.FieldValue.serverTimestamp(),
+      }),
+    });
+    logger.info("Café de cumple:", total);
   }
 );
 

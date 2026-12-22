@@ -237,11 +237,14 @@ const TIPOS = {
     'sumar_cafecito':                    { label: 'Sello',               cls: 'sello',     sello: 1, mostrador: true },
     'registro_manual + cargar_cafecito': { label: 'Alta + sello',        cls: 'sello',     sello: 1, mostrador: true },
     'invitar_cafecito':                  { label: 'Café de regalo',      cls: 'regalo',    regalo: 1, mostrador: true },
+    'entregar_cafe_cumple':              { label: 'Café de cumple',      cls: 'cumple',    regalo: 1, mostrador: true },
+    'entregar_cafe_cumple_vencido':      { label: 'Café de cumple (vencido)', cls: 'cumple', regalo: 1, mostrador: true },
     'marcar_instagram':                  { label: 'Sello de Instagram',  cls: 'instagram', sello: 1 },
     'sello_cumpleanios_auto':            { label: 'Sello de cumpleaños', cls: 'cumple' },
+    'cafe_cumple_auto':                  { label: 'Café de cumple activado', cls: 'cumple' },
     'deshacer_operacion':                { label: 'Se deshizo',          cls: 'deshacer' },
 };
-const ACCIONES_GENERALES = ['sumar_cafecito', 'registro_manual + cargar_cafecito', 'invitar_cafecito', 'marcar_instagram'];
+const ACCIONES_GENERALES = ['sumar_cafecito', 'registro_manual + cargar_cafecito', 'invitar_cafecito', 'entregar_cafe_cumple', 'entregar_cafe_cumple_vencido', 'marcar_instagram'];
 
 // ── Fechas en hora de Argentina ───────────────────────────────
 const fmtParts = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' });

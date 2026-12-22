@@ -23,6 +23,8 @@ const MOVIMIENTOS = {
   "sumar_cafecito": "sello",
   "registro_manual + cargar_cafecito": "alta",
   "invitar_cafecito": "regalo",
+  "entregar_cafe_cumple": "regalo",
+  "entregar_cafe_cumple_vencido": "regalo",
   "marcar_instagram": null,
 };
 const DESHACER = "deshacer_operacion";

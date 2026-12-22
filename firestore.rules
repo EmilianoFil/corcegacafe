@@ -48,7 +48,8 @@ service cloud.firestore {
         request.resource.data.get('cafecitos_invitados', 0) == 0 &&
         request.resource.data.get('cafe_disponible', false) == false &&
         request.resource.data.get('sello_pendiente', false) == false &&
-        request.resource.data.get('sello_cumpleanios_activo', false) == false
+        request.resource.data.get('sello_cumpleanios_activo', false) == false &&
+        !('cafe_cumple' in request.resource.data)
       );
       allow update: if isAdmin()
         // Darse de baja de los mails (cancelar.html, sin login)

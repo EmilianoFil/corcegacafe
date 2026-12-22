@@ -88,6 +88,15 @@
     .barra span { display: block; height: 100%; width: 0; border-radius: inherit; background: #fff; transition: width 1s cubic-bezier(.2, .8, .2, 1); }
     .t-faltan { margin: 10px 0 0; text-align: center; font-size: .9rem; font-weight: 700; color: var(--dark); }
 
+    /* Café de regalo por cumpleaños (va aparte de los sellos) */
+    .cafe-cumple {
+        display: flex; align-items: center; gap: 14px; margin-bottom: 14px; padding: 14px 16px; border-radius: 18px;
+        background: #fdeee9; border: 2px dashed var(--coral); color: var(--dark);
+    }
+    .cafe-cumple img { width: 64px; height: 64px; flex-shrink: 0; }
+    .cafe-cumple strong { display: block; font-size: 1rem; line-height: 1.3; }
+    .cafe-cumple p { margin: 4px 0 0; font-size: .86rem; line-height: 1.45; }
+
     .acciones { display: grid; gap: 10px; margin-top: 16px; }
     .leyenda { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin: 14px 0 0; font-size: .75rem; color: var(--muted); }
     .leyenda span { display: inline-flex; align-items: center; gap: 6px; }
@@ -126,6 +135,14 @@
     <div class="card cargando" id="cargando">
         <img src="css/img/Corcega_Logo_Original.png" alt="">
         <p>Buscando tu tarjeta…</p>
+    </div>
+
+    <div class="cafe-cumple" id="cafe-cumple" hidden>
+        <img src="css/img/cafe_cumple.png" alt="" width="64" height="64">
+        <div>
+            <strong>Tenés un café de regalo por tu cumple</strong>
+            <p id="cafe-cumple-txt"></p>
+        </div>
     </div>
 
     <section class="tarjeta" id="tarjeta" hidden aria-labelledby="t-titulo">
@@ -169,6 +186,7 @@
 
 <script type="module">
 import { db } from './js/firebase-config.js';
+import { estadoCafeCumple, hoyAR, fechaTexto } from './js/cafe-cumple.js?v=1';
 import { doc, getDoc, addDoc, collection } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 // Tarjeta de sellos del Club Córcega (estado.html?dni=…).
@@ -295,6 +313,12 @@ function pintar(data) {
     if (casilleros.some(c => c.tipo === 'insta')) ley.push(`<span><img src="${IMG.insta}" alt="">Sello por seguirnos</span>`);
     $('leyenda').innerHTML = ley.join('');
     $('leyenda').hidden = !ley.length;
+
+    if (estadoCafeCumple(data) === 'disponible') {
+        const { desde, hasta } = data.cafe_cumple;
+        $('cafe-cumple-txt').textContent = `${hoyAR() < desde ? `Te esperamos desde el ${fechaTexto(desde)} hasta el ${fechaTexto(hasta)}` : `Vale hasta el ${fechaTexto(hasta)}`}. Decinos tu DNI cuando vengas.`;
+        $('cafe-cumple').hidden = false;
+    }
 
     mostrar('tarjeta');
     $('otro-dni').hidden = false;

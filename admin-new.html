@@ -523,6 +523,27 @@
         }
 
         /* Success/Error Messages */
+        /* Café de regalo por cumpleaños, en Sumar sello */
+        #cumple-box {
+            margin: 0 0 16px;
+            padding: 14px 16px;
+            border-radius: 12px;
+            border: 1px solid #ed7053;
+            background: #fdeee9;
+            color: #01323f;
+        }
+        #cumple-box strong { display: block; font-size: 1.05rem; line-height: 1.3; }
+        #cumple-box p { margin: 4px 0 0; font-size: 0.9rem; }
+        #cumple-box.gracia { background: #fff8e1; border-color: #d9a400; }
+        #cumple-box.usado, #cumple-box.vencido { background: #f3f4f6; border-color: #d1d5db; }
+        #cumple-box button {
+            width: 100%; min-height: 46px; margin-top: 12px; padding: 12px; border: 0; border-radius: 10px;
+            background: #b8432a; color: #fff; font: inherit; font-weight: 700; cursor: pointer;
+        }
+        #cumple-box button:hover { background: #9c3721; }
+        #cumple-box button:focus-visible { outline: 3px solid #01323f; outline-offset: 2px; }
+        #cumple-box button:disabled { opacity: 0.6; cursor: wait; }
+
         #resultado-puntos {
             margin-top: 24px;
             padding: 20px;
@@ -1286,6 +1307,12 @@
                         <input type="hidden" id="dni-input">
                         <div id="autocomplete-dropdown"></div>
                     </div>
+                    <!-- Café de regalo por cumpleaños: aparece al elegir al cliente -->
+                    <div id="cumple-box" role="status" style="display:none">
+                        <strong id="cumple-titulo"></strong>
+                        <p id="cumple-detalle"></p>
+                        <button type="button" id="btn-cafe-cumple">Entregar café de cumple</button>
+                    </div>
                     <div style="display: flex; gap: 10px;">
                         <button type="submit" id="btn-sumar" class="btn-primary">Sumar Sello ☕</button>
                         <button type="button" id="btn-consultar" style="background:var(--secondary)"
@@ -1412,6 +1439,19 @@
                     <div style="position:relative;height:300px;">
                         <canvas id="histoChart"></canvas>
                     </div>
+                </div>
+            </div>
+
+            <!-- Uso del café de regalo por cumpleaños -->
+            <div class="card" style="margin-bottom:24px;">
+                <h4 style="margin:0 0 4px 0;">🎂 Cafés de Cumpleaños</h4>
+                <p style="font-size:0.8rem;color:var(--text-muted);margin:0 0 16px 0;">Últimos 12 meses. "Vencidos" son los que se entregaron en los 3 días extra.</p>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                    <div class="stat-card" style="flex:1 1 135px;padding:12px;"><span class="label">Regalados</span><span class="value" id="cc-activados">-</span><div class="trend" id="cc-activados-pct"></div></div>
+                    <div class="stat-card" style="flex:1 1 135px;padding:12px;"><span class="label">Usados en fecha</span><span class="value" id="cc-fecha">-</span><div class="trend" id="cc-fecha-pct"></div></div>
+                    <div class="stat-card" style="flex:1 1 135px;padding:12px;"><span class="label">Usados vencidos</span><span class="value" id="cc-vencidos">-</span><div class="trend" id="cc-vencidos-pct"></div></div>
+                    <div class="stat-card" style="flex:1 1 135px;padding:12px;"><span class="label">No los usaron</span><span class="value" id="cc-perdidos">-</span><div class="trend" id="cc-perdidos-pct"></div></div>
+                    <div class="stat-card" style="flex:1 1 135px;padding:12px;"><span class="label">Por usar</span><span class="value" id="cc-abiertos">-</span><div class="trend" id="cc-abiertos-pct"></div></div>
                 </div>
             </div>
 
@@ -1591,6 +1631,8 @@
                         <option value="">Todas</option>
                         <option value="sumar_cafecito">Suma Café</option>
                         <option value="invitar_cafecito">Invitación</option>
+                        <option value="entregar_cafe_cumple">Café de cumple</option>
+                        <option value="entregar_cafe_cumple_vencido">Café de cumple (vencido)</option>
                         <option value="registro_cliente">Registros</option>
                     </select>
                 </div>
@@ -3605,11 +3647,12 @@
         window.auth = auth;
         import {
             doc, getDoc, getDocs, setDoc, collection, query, where, orderBy, limit,
-            updateDoc, increment, serverTimestamp, addDoc, onSnapshot, deleteDoc, Timestamp
+            updateDoc, increment, serverTimestamp, addDoc, onSnapshot, deleteDoc, Timestamp, runTransaction
         } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
         import {
             ref, uploadBytes, getDownloadURL
         } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
+        import { estadoCafeCumple, sePuedeEntregar, resumenCafeCumple, hoyAR, fechaTexto } from './js/cafe-cumple.js?v=1';
         import * as tiendaAdmin from './js/tienda/admin-tienda.js?v=33';
         window.tiendaAdmin = tiendaAdmin;
         import * as cartaAdmin from './js/carta/admin-carta.js?v=12';
@@ -4886,6 +4929,9 @@
 
 
         // --- DASHBOARD LOGIC ---
+        // Movimientos del registro que son un café servido en el mostrador
+        const ES_CONSUMO = ['sumar_cafecito', 'invitar_cafecito', 'entregar_cafe_cumple', 'entregar_cafe_cumple_vencido'];
+
         async function loadDashboardStats() {
             // Fechas clave
             const hoy = new Date();
@@ -4932,14 +4978,14 @@
             clientesData = clientesSnap.docs.map(d => d.data());
 
             // 1. Cafés Semana vs Semana Pasada
-            const cafésEstaSemana = logsRecientes.filter(l => l.ts >= startEstaSemana && (l.accion === 'sumar_cafecito' || l.accion === 'invitar_cafecito')).length;
-            const cafésSemanaPasada = logsRecientes.filter(l => l.ts >= startSemanaPasada && l.ts <= endSemanaPasada && (l.accion === 'sumar_cafecito' || l.accion === 'invitar_cafecito')).length;
+            const cafésEstaSemana = logsRecientes.filter(l => l.ts >= startEstaSemana && (ES_CONSUMO.includes(l.accion))).length;
+            const cafésSemanaPasada = logsRecientes.filter(l => l.ts >= startSemanaPasada && l.ts <= endSemanaPasada && (ES_CONSUMO.includes(l.accion))).length;
 
             updateStat('cafes-semana', cafésEstaSemana, cafésSemanaPasada);
 
             // 2. Cafés Mes vs Año Pasado (YoY)
-            const cafésEsteMes = logsRecientes.filter(l => l.ts >= startEsteMes && (l.accion === 'sumar_cafecito' || l.accion === 'invitar_cafecito')).length;
-            const cafésAñoPasado = logsLastYear.filter(l => l.accion === 'sumar_cafecito' || l.accion === 'invitar_cafecito').length;
+            const cafésEsteMes = logsRecientes.filter(l => l.ts >= startEsteMes && (ES_CONSUMO.includes(l.accion))).length;
+            const cafésAñoPasado = logsLastYear.filter(l => ES_CONSUMO.includes(l.accion)).length;
 
             updateStat('cafes-mes', cafésEsteMes, cafésAñoPasado);
 
@@ -4952,7 +4998,7 @@
             trendClientes.innerHTML = `<span class="up">▲ +${nuevosClientesEsteMes} este mes</span>`;
 
             // 4. Promedio Diario (Últimos 7 días vs previos 7 días)
-            const cafésUltimos7 = logsRecientes.filter(l => l.ts >= new Date(hoy.getTime() - 7 * 24 * 60 * 60 * 1000) && (l.accion === 'sumar_cafecito' || l.accion === 'invitar_cafecito')).length;
+            const cafésUltimos7 = logsRecientes.filter(l => l.ts >= new Date(hoy.getTime() - 7 * 24 * 60 * 60 * 1000) && (ES_CONSUMO.includes(l.accion))).length;
             const avg = (cafésUltimos7 / 7).toFixed(1);
             document.getElementById('stat-avg').innerText = avg;
             document.getElementById('trend-avg').innerHTML = `<span style="color:var(--text-muted)">cafés / día</span>`;
@@ -5112,7 +5158,7 @@
             const hours = Array(24).fill(0);
 
             // Analizar solo logs de consumo
-            logs.filter(l => l.accion === 'sumar_cafecito' || l.accion === 'invitar_cafecito').forEach(l => {
+            logs.filter(l => ES_CONSUMO.includes(l.accion)).forEach(l => {
                 if (l.ts) hours[l.ts.getHours()]++;
             });
 
@@ -5157,7 +5203,7 @@
         function calculateRecurrence(logs) {
             const userVisits = {};
             // Agrupar visitas por DNI
-            logs.filter(l => l.accion === 'sumar_cafecito' || l.accion === 'invitar_cafecito').forEach(l => {
+            logs.filter(l => ES_CONSUMO.includes(l.accion)).forEach(l => {
                 const dni = l.detalles.match(/\d+/)?.[0];
                 if (!dni) return;
                 if (!userVisits[dni]) userVisits[dni] = [];
@@ -5222,7 +5268,7 @@
                 const badgeBg = currentRankingType === 'week' ? 'var(--primary-light)' : 'rgba(184, 84, 42, 0.1)';
 
                 const counts = {};
-                logs.filter(l => l.ts >= rankingDate && (l.accion === 'sumar_cafecito' || l.accion === 'invitar_cafecito')).forEach(l => {
+                logs.filter(l => l.ts >= rankingDate && (ES_CONSUMO.includes(l.accion))).forEach(l => {
                     const dni = l.detalles.match(/\d+/)?.[0];
                     if (dni) counts[dni] = (counts[dni] || 0) + 1;
                 });
@@ -5324,7 +5370,7 @@
             }
 
             logsRecientes.forEach(log => {
-                if (log.accion === 'sumar_cafecito' || log.accion === 'invitar_cafecito') {
+                if (ES_CONSUMO.includes(log.accion)) {
                     const fechaLog = log.ts;
                     const diffTime = fechaLog - hace7Dias;
                     const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
@@ -5404,7 +5450,7 @@
                                 <strong style="color:var(--secondary);">${c.nombre || '—'}</strong>
                                 <span style="color:var(--text-muted); margin-left:10px; font-size:0.77rem; font-family:monospace; letter-spacing:0.5px;">${c.dni || ''}</span>
                             </div>
-                            <span style="font-size:0.75rem; color:${color}; font-weight:700; white-space:nowrap;">${badge}</span>
+                            <span style="font-size:0.75rem; color:${color}; font-weight:700; white-space:nowrap;">${sePuedeEntregar(c) ? '🎂 Café de cumple · ' : ''}${badge}</span>
                         </div>`;
                     }).join('');
                 }
@@ -5417,6 +5463,7 @@
                 if (client) {
                     searchEl.value  = client.nombre ? `${client.nombre}  ·  ${client.dni}` : client.dni;
                     dniEl.value     = String(client.dni);
+                    mostrarCafeCumple(dniEl.value);
                 }
                 dropEl.style.display = 'none';
             }
@@ -5426,6 +5473,7 @@
             searchEl.addEventListener('input', () => {
                 clearTimeout(debounce);
                 dniEl.value = '';
+                ocultarCafeCumple();
                 const q = searchEl.value.trim();
                 if (q.length < 3) { closeDropdown(); return; }
 
@@ -5480,7 +5528,7 @@
                 setTimeout(closeDropdown, 160);
                 if (!dniEl.value) {
                     const q = searchEl.value.trim();
-                    if (/^\d+$/.test(q)) dniEl.value = q;
+                    if (/^\d+$/.test(q)) { dniEl.value = q; mostrarCafeCumple(q); }
                 }
             });
 
@@ -5539,6 +5587,7 @@
                 cerrarAltaCliente();
 
                 const data = snap.data();
+                mostrarCafeCumple(dni, data);
                 const cafesActuales = data.cafes || 0;
                 const nombre = data.nombre || dni;
 
@@ -5546,7 +5595,8 @@
                 const hoy = new Date();
                 const diaHoy = hoy.getDate();
                 const mesHoy = hoy.getMonth() + 1;
-                if (data.cumple_dia == diaHoy && data.cumple_mes == mesHoy) {
+                // (si tiene el café de regalo, ya lo avisa el cartel de arriba)
+                if (data.cumple_dia == diaHoy && data.cumple_mes == mesHoy && !estadoCafeCumple(data)) {
                     alert(`🎂 ¡CUMPLEAÑOS! Hoy es el cumpleaños de ${nombre}. ¡Regalale una sonrisa!`);
                 }
 
@@ -5646,6 +5696,103 @@
                 resBox.style.display = "block";
             } finally {
                 btn.disabled = false;
+            }
+        };
+
+        // --- CAFÉ DE REGALO POR CUMPLEAÑOS (lo activa functions/cumple.js a las 8) ---
+        const cumpleBox = document.getElementById("cumple-box");
+        const btnCafeCumple = document.getElementById("btn-cafe-cumple");
+        let cumpleDni = null; // cliente que muestra el cartel
+
+        function ocultarCafeCumple() {
+            cumpleDni = null;
+            cumpleBox.style.display = "none";
+        }
+
+        // Sin `data` lee la ficha en el momento: la lista del buscador puede ser de ayer
+        async function mostrarCafeCumple(dni, data) {
+            if (cumpleDni !== dni) cumpleBox.style.display = "none";
+            cumpleDni = dni;
+            if (!data) {
+                try {
+                    data = (await getDoc(doc(db, "clientes", dni))).data();
+                } catch (err) {
+                    console.error("No se pudo ver el café de cumple:", err);
+                    return;
+                }
+                if (cumpleDni !== dni) return; // mientras tanto eligieron a otro
+            }
+            const estado = estadoCafeCumple(data);
+            if (!estado) { cumpleBox.style.display = "none"; return; }
+
+            const cafe = data.cafe_cumple;
+            const entregable = sePuedeEntregar(data);
+            const TEXTOS = {
+                disponible: ["🎂 Tiene un café de regalo por su cumple", () => `Cumple el ${fechaTexto(cafe.cumple)}. Vale hasta el ${fechaTexto(cafe.hasta)}.`],
+                gracia: ["🎂 Su café de cumple venció, pero se lo podemos dar", () => `Venció el ${fechaTexto(cafe.hasta)}. Lo podemos usar hasta el ${fechaTexto(cafe.gracia)}.`],
+                vencido: ["🎂 Venció su café por cumple", () => `Venció el ${fechaTexto(cafe.hasta)}. Ya no se puede entregar.`],
+                usado: ["🎂 Ya usó su café de cumple", () => `Se entregó el ${cafe.usado.toDate().toLocaleString("es-AR", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}.`]
+            };
+            document.getElementById("cumple-titulo").textContent = TEXTOS[estado][0];
+            document.getElementById("cumple-detalle").textContent = TEXTOS[estado][1]();
+            btnCafeCumple.style.display = entregable ? "" : "none";
+            btnCafeCumple.textContent = estado === "gracia" ? "Entregar café de cumple (vencido)" : "Entregar café de cumple";
+            cumpleBox.className = estado;
+            cumpleBox.style.display = "block";
+        }
+
+        btnCafeCumple.onclick = async () => {
+            const dni = cumpleDni;
+            if (!dni) return;
+            btnCafeCumple.disabled = true;
+            try {
+                const ref = doc(db, "clientes", dni);
+                // Transacción: si lo entregan a la vez desde dos dispositivos, cuenta uno solo
+                const antes = await runTransaction(db, async (tx) => {
+                    const d = (await tx.get(ref)).data();
+                    if (!sePuedeEntregar(d)) return null;
+                    tx.update(ref, {
+                        "cafe_cumple.usado": serverTimestamp(),
+                        "cafe_cumple.vencido": hoyAR() > d.cafe_cumple.hasta,
+                        "cafe_cumple.por": auth.currentUser?.email || "admin",
+                        ultimo_cafe: serverTimestamp()
+                    });
+                    return d;
+                });
+                document.getElementById("insta-box").style.display = "none";
+                resBox.style.display = "block";
+                if (!antes) {
+                    resBox.className = "error";
+                    resBox.textContent = "Este café de cumple ya se entregó o venció.";
+                    mostrarCafeCumple(dni);
+                    return;
+                }
+
+                // "Deshacer" devuelve solo el café: no toca los sellos
+                lastOp.dni = dni;
+                lastOp.data = { cafe_cumple: antes.cafe_cumple, ultimo_cafe: antes.ultimo_cafe ?? null };
+                document.getElementById("deshacer-box").style.display = "block";
+                resBox.className = "success";
+                resBox.textContent = `🎂 Café de cumple entregado a ${antes.nombre || dni}. No sumó sello: su tarjeta sigue en ${antes.cafes || 0} de 8.`;
+
+                const enLista = clientesData.find(c => String(c.dni) === String(dni));
+                if (enLista?.cafe_cumple) enLista.cafe_cumple = { ...enLista.cafe_cumple, usado: Timestamp.now() };
+                mostrarCafeCumple(dni);
+
+                await addDoc(collection(db, "logs"), {
+                    usuario: auth.currentUser?.email || "admin",
+                    accion: hoyAR() > antes.cafe_cumple.hasta ? "entregar_cafe_cumple_vencido" : "entregar_cafe_cumple",
+                    detalles: `DNI: ${dni} - ${antes.nombre || ""}`,
+                    timestamp: new Date()
+                });
+                loadDashboardStats();
+            } catch (err) {
+                console.error(err);
+                resBox.className = "error";
+                resBox.textContent = "No se pudo marcar el café de cumple. Fijate la conexión y probá de nuevo.";
+                resBox.style.display = "block";
+            } finally {
+                btnCafeCumple.disabled = false;
             }
         };
 
@@ -5840,6 +5987,7 @@
             const snap = await getDoc(doc(db, "clientes", dni));
             if (snap.exists()) {
                 const d = snap.data();
+                mostrarCafeCumple(dni, d);
                 qContent.innerHTML = `
                     <div class="client-info-grid">
                         <div class="client-info-item"><span>Nombre</span><strong>${d.nombre || '—'}</strong></div>
@@ -5869,6 +6017,7 @@
                     detalles: `Reversión manual sobre DNI ${dni}`,
                     timestamp: new Date()
                 });
+                mostrarCafeCumple(dni);
                 alert("Operación revertida.");
                 lastOp.dni = null;
                 document.getElementById("deshacer-box").style.display = "none";
@@ -6160,6 +6309,9 @@
                             const map = {
                                 'sumar_cafecito': '☕ Suma',
                                 'invitar_cafecito': '🎁 Invitación',
+                                'entregar_cafe_cumple': '🎂 Café de cumple',
+                                'entregar_cafe_cumple_vencido': '🎂 Café de cumple (vencido)',
+                                'cafe_cumple_auto': '🎂 Café activado',
                                 'registro_cliente': '🆕 Registro',
                                 'marcar_instagram': '📸 Instagram',
                                 'cerrar_sesion': '🚪 Logout'
@@ -6194,7 +6346,7 @@
 
             // 1. Cafés de HOY hasta ahora
             const cafesHoy = logs.filter(l => {
-                const isConsumo = l.accion === 'sumar_cafecito' || l.accion === 'invitar_cafecito';
+                const isConsumo = ES_CONSUMO.includes(l.accion);
                 const esHoy = l.ts && l.ts.toDateString() === hoyStr;
                 return isConsumo && esHoy;
             }).length;
@@ -6202,7 +6354,7 @@
             // 2. Histórico: Mismo día de la semana, excluyendo hoy, hasta la misma hora
             const statsHistoricas = {};
             logs.filter(l => {
-                const isConsumo = l.accion === 'sumar_cafecito' || l.accion === 'invitar_cafecito';
+                const isConsumo = ES_CONSUMO.includes(l.accion);
                 const mismoDiaSemana = l.ts && l.ts.getDay() === diaSemana;
                 const noEsHoy = l.ts && l.ts.toDateString() !== hoyStr;
                 const hastaMismaHora = l.ts && l.ts.getHours() <= horaActual;
@@ -6294,6 +6446,15 @@
         setKpi('sk-cero', cero, `${pct(cero, total)} del total`);
         setKpi('sk-cumple', conCumple, `${pct(conCumple, total)} cargados`);
         setKpi('sk-ig', conIg, `${pct(conIg, total)} del total`);
+
+        // Los porcentajes son sobre los ya definidos (los que están por usarse no cuentan)
+        const cc = resumenCafeCumple(clients);
+        const cerrados = cc.activados - cc.abiertos;
+        setKpi('cc-activados', cc.activados, 'cumpleaños saludados');
+        setKpi('cc-fecha', cc.enFecha, pct(cc.enFecha, cerrados));
+        setKpi('cc-vencidos', cc.vencidos, pct(cc.vencidos, cerrados));
+        setKpi('cc-perdidos', cc.perdidos, pct(cc.perdidos, cerrados));
+        setKpi('cc-abiertos', cc.abiertos, 'todavía a tiempo');
 
         document.getElementById('socios-last-update').textContent =
             'Actualizado ' + new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
