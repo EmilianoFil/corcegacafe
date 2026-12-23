@@ -74,8 +74,9 @@ function asuntoRecordatorio(c) {
 }
 
 function htmlRecordatorio(c) {
-  const nombre = (c.nombre || "").split(" ")[0] || "¡Hola";
-  const saludo = nombre === "¡Hola" ? "¡Hola!" : `¡Hola, ${nombre}!`;
+  // Algunas cuentas tienen el mail cargado como nombre: ahí se saluda sin nombre.
+  const nombre = (c.nombre || "").trim().split(/\s+/)[0];
+  const saludo = !nombre || nombre.includes("@") ? "¡Hola!" : `¡Hola, ${nombre}!`;
   const fecha = c.vence.toLocaleDateString("es-AR", { day: "numeric", month: "long", timeZone: "America/Argentina/Buenos_Aires" });
   const cuando = c.diasRestantes === 1 ? "mañana" : `en ${c.diasRestantes} días`;
   return `
