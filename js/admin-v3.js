@@ -283,6 +283,24 @@ const pesos = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS
 const pendientes = { ordenes: null, reviews: null, carritos: null, retiros: 0 };
 let ultimaCarga = 0;
 
+// TEMPORAL (23 dic 2026): botón para escuchar el sonido de pedido nuevo en el local.
+// Para sacarlo: borrar esta función y su llamada en armarInicio.
+function armarProbarSonido(bloque) {
+    const card = document.createElement('div');
+    card.className = 'card v3-tareas';
+    card.innerHTML = `<div class="v3-tarea"><span class="v3-tarea-ico">${svg('campana')}</span>
+        <span class="v3-tarea-txt" role="status">Sonido de pedido nuevo</span><button type="button">Probar sonido</button></div>`;
+    const txt = $('.v3-tarea-txt', card);
+    $('button', card).addEventListener('click', async () => {
+        if (flot.mudo) { txt.textContent = 'Está silenciado: los pedidos nuevos no van a sonar. Se prende con la campanita del cartelito de pendientes.'; return; }
+        prepararAudio();
+        try { await audioCtx?.resume(); } catch { /* se avisa abajo */ }
+        sonar();
+        txt.textContent = sonando ? 'Sonando… si no se escucha, revisá el volumen.' : 'Este navegador no dejó reproducir el sonido.';
+    });
+    bloque.prepend(card);
+}
+
 function armarInicio() {
     const dash = document.getElementById('dashboard');
     const grilla = dash?.querySelector('.stats-grid');
@@ -300,6 +318,7 @@ function armarInicio() {
             <ul id="v3-tareas-lista"><li class="v3-tarea-cargando">Revisando pendientes…</li></ul>
         </div>`;
     grilla.before(bloque);
+    armarProbarSonido(bloque);
     const sub = document.createElement('h4');
     sub.className = 'v3-sub';
     sub.textContent = 'Números de la semana';
