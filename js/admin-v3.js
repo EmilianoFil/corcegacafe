@@ -453,21 +453,27 @@ function escucharRetiros() {
     }, (e) => { escuchandoRetiros = false; console.warn('[v3] retiros', e.message); });
 }
 
-// Tienda: escucha solo las órdenes de HOY (pocas lecturas). Cuando una pasa a "pagado"
-// suena y se recuenta lo pendiente; así el número no espera a la recarga de cada 5 min.
+// ¿La orden ya es un pedido en firme? Misma idea que la comandera (print-service/ticket.js):
+// pagada, o en efectivo/transferencia apenas tiene número (todavía sin cobrar).
+const ordenEntro = (o) => o.estado === 'pagado' ||
+    (['efectivo', 'transferencia'].includes(o.metodoPago) && !!o.orderNumber
+        && ['pendiente_pago', 'transferencia', 'recibido'].includes(o.estado));
+
+// Tienda: escucha solo las órdenes de HOY (pocas lecturas). Cuando entra una suena (una
+// sola vez por orden) y se recuenta lo pendiente, sin esperar a la recarga de cada 5 min.
 let escuchandoOrdenes = false;
 function escucharOrdenesHoy() {
     if (escuchandoOrdenes) return;
     escuchandoOrdenes = true;
     const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
-    const estados = new Map();
+    const avisadas = new Set();
     let primera = true;
     onSnapshot(query(collection(db, 'ordenes'), where('timestamp', '>=', Timestamp.fromDate(hoy))), (snap) => {
         let nueva = false;
         snap.docChanges().forEach(c => {
-            const estado = c.type === 'removed' ? null : c.doc.data().estado;
-            if (estado === 'pagado' && estados.get(c.doc.id) !== 'pagado') nueva = true;
-            estados.set(c.doc.id, estado);
+            if (c.type === 'removed' || avisadas.has(c.doc.id) || !ordenEntro(c.doc.data())) return;
+            avisadas.add(c.doc.id);
+            nueva = true;
         });
         if (!primera) {
             if (nueva) sonar();
@@ -623,18 +629,44 @@ function prepararAudio() {
 }
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, prepararAudio, { passive: true }));
 
-function sonar(forzar = false) {
-    if ((flot.mudo && !forzar) || !audioCtx || audioCtx.state !== 'running') return;
-    const t0 = audioCtx.currentTime;
-    [[880, 0], [1174.66, .17], [1567.98, .34]].forEach(([frec, desde]) => {
-        const osc = audioCtx.createOscillator(), vol = audioCtx.createGain();
-        osc.type = 'sine'; osc.frequency.value = frec;
-        vol.gain.setValueAtTime(0.0001, t0 + desde);
-        vol.gain.exponentialRampToValueAtTime(0.28, t0 + desde + .02);
-        vol.gain.exponentialRampToValueAtTime(0.0001, t0 + desde + .32);
-        osc.connect(vol).connect(audioCtx.destination);
-        osc.start(t0 + desde); osc.stop(t0 + desde + .34);
-    });
+// Campanitas de "entró un pedido": una melodía corta repetida, unos 7 segundos en total
+const MELODIA = [[783.99, 0], [1046.5, .2], [1318.51, .4], [1567.98, .6], [1318.51, .95], [1567.98, 1.15]];   // [Hz, segundo]
+const VUELTAS = 3, CADA_VUELTA = 2.4;
+let sonando = null;   // volumen general de lo que está sonando, para poder cortarlo
+
+function callar() {
+    if (!sonando) return;
+    const t = audioCtx.currentTime;
+    sonando.gain.setTargetAtTime(0, t, .03);
+    sonando = null;
+}
+
+function sonar() {
+    if (flot.mudo || !audioCtx || audioCtx.state !== 'running') return;
+    callar();   // si entran dos juntos, arranca de nuevo en vez de encimarse
+    const general = audioCtx.createGain(), limite = audioCtx.createDynamicsCompressor();
+    general.gain.value = .9;
+    general.connect(limite).connect(audioCtx.destination);
+    sonando = general;
+    const t0 = audioCtx.currentTime + .03;
+    let ultima;
+    for (let v = 0; v < VUELTAS; v++) {
+        MELODIA.forEach(([frec, desde]) => {
+            // Fundamental + dos armónicos que se apagan antes: suena a campana
+            [[1, .4, 1.5], [2, .14, .8], [3, .06, .4]].forEach(([armonico, volumen, dura]) => {
+                const t = t0 + v * CADA_VUELTA + desde;
+                const osc = audioCtx.createOscillator(), vol = audioCtx.createGain();
+                osc.type = 'sine'; osc.frequency.value = frec * armonico;
+                vol.gain.setValueAtTime(.0001, t);
+                vol.gain.exponentialRampToValueAtTime(volumen, t + .015);
+                vol.gain.exponentialRampToValueAtTime(.0001, t + dura);
+                osc.connect(vol).connect(general);
+                osc.start(t); osc.stop(t + dura + .02);
+                if (armonico === 1) ultima = osc;
+            });
+        });
+    }
+    ultima.onended = () => { general.disconnect(); limite.disconnect(); if (sonando === general) sonando = null; };
 }
 
 function textoFalta(min) {
@@ -755,6 +787,7 @@ function armarFlotante() {
         if (recienArrastrado) { e.preventDefault(); e.stopPropagation(); return; }
         const b = e.target.closest('button');
         if (!b) return;
+        callar();   // tocar el flotante corta el sonido: ya lo vieron
         if (b.dataset.ir) return ir(b.dataset.ir);
         if (b.dataset.flot === 'plegar') {
             flot.plegado = !flot.plegado;
