@@ -639,3 +639,20 @@ table.dataTable.no-footer { border-bottom: none; }
 @media (prefers-reduced-motion: reduce) {
     .v3-flot.alerta, .v3-flot.tarde { animation: none; }
 }
+
+/* Control de sonido de pedidos nuevos (Órdenes y Pedidos para retirar) */
+.v3-sonido {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px;
+    border: 1px solid #BEF264; border-radius: 10px; background: #ECFCCB; color: #365314;
+    font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.v3-sonido .mx-ico { width: 17px; height: 17px; flex-shrink: 0; }
+/* El botón se redibuja en medio del toque: sin esto, el click se pierde con el ícono viejo */
+.v3-sonido > * { pointer-events: none; }
+.v3-sonido[data-estado="mudo"] { background: #F1F5F9; border-color: #CBD5E1; color: #475569; }
+.v3-sonido[data-estado="bloqueado"] { background: #FEF3C7; border-color: #FCD34D; color: #78350F; }
+.v3-sonido:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (max-width: 768px) {
+    [data-skin="v3"] #tienda-ordenes .ord-head-acc { flex-wrap: wrap; }
+    #tienda-ordenes .v3-sonido { flex: 1 0 100%; justify-content: center; }
+}

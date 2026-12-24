@@ -623,7 +623,10 @@ const ALERTA_MIN = 10;   // minutos antes del retiro en que se pone en alerta
 let audioCtx = null;
 function prepararAudio() {
     try {
-        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            audioCtx.onstatechange = pintarControlesSonido;
+        }
         if (audioCtx.state === 'suspended') audioCtx.resume();
     } catch { /* sin audio */ }
 }
@@ -667,6 +670,61 @@ function sonar() {
         });
     }
     ultima.onended = () => { general.disconnect(); limite.disconnect(); if (sonando === general) sonando = null; };
+}
+
+function alternarMudo() {
+    flot.mudo = !flot.mudo;
+    guardar('v3-flot-mudo', flot.mudo ? '1' : '0');
+    callar();
+    pintarFlotante();
+    pintarControlesSonido();
+    if (!flot.mudo) probarSonido();   // se escucha cómo suena al prenderlo
+}
+
+async function probarSonido() {
+    prepararAudio();
+    try { await audioCtx?.resume(); } catch { /* queda "Tocá para activar" */ }
+    sonar();
+    pintarControlesSonido();
+}
+
+// Control siempre visible en Órdenes y en Pedidos: dice si va a sonar y lo prende o apaga.
+// "bloqueado" = el navegador todavía no deja sonar porque nadie tocó la página.
+const SONIDO = {
+    activo: ['campana', 'Sonido activado', 'Suena cuando entra un pedido. Tocá para silenciar'],
+    mudo: ['campanaOff', 'Sonido silenciado', 'Los pedidos nuevos no suenan. Tocá para activar'],
+    bloqueado: ['campanaOff', 'Tocá para activar el sonido', 'El navegador no deja sonar hasta que toques la página'],
+};
+const estadoSonido = () => flot.mudo ? 'mudo' : audioCtx?.state === 'running' ? 'activo' : 'bloqueado';
+
+function pintarControlesSonido() {
+    const estado = estadoSonido(), [ico, txt, ayuda] = SONIDO[estado];
+    document.querySelectorAll('.v3-sonido').forEach(b => {
+        if (b.dataset.estado === estado) return;
+        b.dataset.estado = estado;
+        b.innerHTML = `${svg(ico)}<span>${txt}</span>`;
+        b.title = ayuda;
+    });
+}
+
+function armarControlesSonido() {
+    const crear = () => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'v3-sonido';
+        // El toque mismo desbloquea el audio antes del click: se recuerda cómo estaba
+        let antes = null;
+        ['pointerdown', 'keydown'].forEach(ev => b.addEventListener(ev, () => { antes = estadoSonido(); }));
+        b.addEventListener('click', () => {
+            const estado = antes || estadoSonido();
+            antes = null;
+            if (estado === 'bloqueado') probarSonido(); else alternarMudo();
+        });
+        return b;
+    };
+    $('#tienda-ordenes .ord-head-acc')?.prepend(crear());
+    $('#retiros .rt-cab .rt-link')?.before(crear());
+    pintarControlesSonido();
 }
 
 function textoFalta(min) {
@@ -796,10 +854,7 @@ function armarFlotante() {
             (flot.plegado ? $('.v3-flot-bola', el) : $('[data-flot="plegar"]', el)).focus();
         }
         if (b.dataset.flot === 'mudo') {
-            flot.mudo = !flot.mudo;
-            guardar('v3-flot-mudo', flot.mudo ? '1' : '0');
-            pintarFlotante();
-            if (!flot.mudo) { prepararAudio(); sonar(); }   // se escucha cómo suena al prenderlo
+            alternarMudo();
         }
     }, true);
 
@@ -808,7 +863,7 @@ function armarFlotante() {
 }
 
 /* ══ Arranque ═════════════════════════════════════════════════════════ */
-const pasos = [armarMenu, armarPestanas, armarBuscador, armarInicio, armarTarjetas, armarLimpiar, armarBarraCelular, armarFlotante];
+const pasos = [armarMenu, armarPestanas, armarBuscador, armarInicio, armarTarjetas, armarLimpiar, armarBarraCelular, armarFlotante, armarControlesSonido];
 pasos.forEach(p => { try { p(); } catch (e) { console.warn('[v3]', p.name, e); } });
 
 document.querySelectorAll('.section-content').forEach(s =>
